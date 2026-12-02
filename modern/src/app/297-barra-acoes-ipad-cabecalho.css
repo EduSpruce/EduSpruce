@@ -1,0 +1,4 @@
+/* 1.231 · iPad e telemóvel: o desfoque do cabeçalho (ex.: tema Spruce) fazia a barra de ações «fixa no fundo» colar-se ao cabeçalho e tapar o título e os ícones — no toque o cabeçalho nunca cria contentor para elementos fixos */
+html body:is(.dev-ipad,.dev-tlm):is(.dev-ipad,.dev-tlm):is(.dev-ipad,.dev-tlm):is(.dev-ipad,.dev-tlm) #bar,
+html body:is(.dev-ipad,.dev-tlm):is(.dev-ipad,.dev-tlm):is(.dev-ipad,.dev-tlm):is(.dev-ipad,.dev-tlm) #main{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;filter:none!important;transform:none!important;contain:none!important;will-change:auto!important;perspective:none!important}
+html:root body.est-spruce.est-spruce.est-spruce:is(.dev-ipad,.dev-tlm) #bar{background:color-mix(in srgb,var(--sp-sky) 97%,#fff)!important}

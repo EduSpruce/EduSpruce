@@ -62,6 +62,7 @@ dados/004-manifesto.html
 292-dt-sinteses-descritivas.css
 294-criterios-gerais-ficha.css
 296-nota-em-duvida.css
+297-barra-acoes-ipad-cabecalho.css
 040-corpo.html
 dados/041-hash-wasm.html
 042-corpo-2.html

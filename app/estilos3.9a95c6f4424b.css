@@ -1778,3 +1778,15 @@ html body #view table.hor td[data-cel]:where(.eh-12):not(._h)>*{width:calc(33.33
 html body #view table.hor td[data-cel]:where(.eh-11):not(._h)>[draggable]>.aula{height:100%;width:100%;margin:0!important}
 html body #view table.hor td[data-cel]:where(.eh-11):not(._h) .aula b{overflow:hidden;text-overflow:ellipsis}
 html body #view table.hor td[data-cel]:where(.eh-11):not(._h){box-shadow:inset 0 0 0 2px #e67e22;border-radius:10px}
+/* ===================== Nota em dúvida: aviso visível (cantos retos, contraste AA no claro e no escuro) ===================== */
+html body .ndv{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:1px 5px;border:1px solid #b45309;border-radius:0;background:#fff3e0;color:#7a3e00;font-size:12.5px;font-weight:700;line-height:1.4;white-space:nowrap;vertical-align:middle;cursor:help}
+html body .ndv svg{flex:none;color:#b45309}
+html body table.modgrid td.mc .ndv{display:flex;justify-content:center;margin:2px 0 0}
+:root[data-theme="dark"] body .ndv,html body.escurox .ndv{background:#3d2a10;color:#ffcf8a;border-color:#e0a04a}
+:root[data-theme="dark"] body .ndv svg,html body.escurox .ndv svg{color:#ffcf8a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body .ndv{background:#3d2a10;color:#ffcf8a;border-color:#e0a04a}:root:not([data-theme="light"]) body .ndv svg{color:#ffcf8a}}
+@media print{html body .ndv{display:none}}
+/* 1.231 · iPad e telemóvel: o desfoque do cabeçalho (ex.: tema Spruce) fazia a barra de ações «fixa no fundo» colar-se ao cabeçalho e tapar o título e os ícones — no toque o cabeçalho nunca cria contentor para elementos fixos */
+html body:is(.dev-ipad,.dev-tlm):is(.dev-ipad,.dev-tlm):is(.dev-ipad,.dev-tlm):is(.dev-ipad,.dev-tlm) #bar,
+html body:is(.dev-ipad,.dev-tlm):is(.dev-ipad,.dev-tlm):is(.dev-ipad,.dev-tlm):is(.dev-ipad,.dev-tlm) #main{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;filter:none!important;transform:none!important;contain:none!important;will-change:auto!important;perspective:none!important}
+html:root body.est-spruce.est-spruce.est-spruce:is(.dev-ipad,.dev-tlm) #bar{background:color-mix(in srgb,var(--sp-sky) 97%,#fff)!important}

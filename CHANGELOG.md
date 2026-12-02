@@ -2,6 +2,9 @@
 
 O histórico detalhado de cada versão está em [`docs/ESPECIFICACAO.md`](docs/ESPECIFICACAO.md). Resumo das versões mais recentes:
 
+## 1.231
+- iPad: a barra de ações (Sumário / Faltas, Lançar Avaliação…) volta ao fundo do ecrã e deixa de tapar o título e os ícones do cabeçalho
+
 ## 1.230
 - Uma só regra de arredondamento em toda a app: 9,4 dá 9 e 9,5 dá 10; a nota final é sempre inteira (a opção «sempre para cima / sempre para baixo» saiu das Definições)
 - Aviso bem visível junto de uma nota em dúvida (por exemplo, 9,45 mostra-se 9,5 mas fica 9); para dar outra nota, escreve-se em «Atribuída»
