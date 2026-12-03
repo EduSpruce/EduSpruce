@@ -2,6 +2,11 @@
 
 O histórico detalhado de cada versão está em [`docs/ESPECIFICACAO.md`](docs/ESPECIFICACAO.md). Resumo das versões mais recentes:
 
+## 1.232
+- Jornal: novo separador Entrevistas, com guiões editáveis e o guião «À conversa com um(a) aluno/a do PROFIJ»
+- Entrevistas: o aluno responde no telemóvel numa ligação privada e cifrada (com QR code) e as respostas chegam sozinhas
+- Entrevistas: copiar, guardar em .txt e criar a peça no jornal com um clique
+
 ## 1.231
 - iPad: a barra de ações (Sumário / Faltas, Lançar Avaliação…) volta ao fundo do ecrã e deixa de tapar o título e os ícones do cabeçalho
 

@@ -18,3 +18,4 @@ vitrines.js
 visorpdf.js
 review.js
 dialogos.js
+entrevistas.js
