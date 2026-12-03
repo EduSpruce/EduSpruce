@@ -293,5 +293,6 @@ dados/199-logotipos-novos.js
 291-dt-sinteses-descritivas.js
 293-criterios-gerais-ficha.js
 295-nota-em-duvida.js
+298-relogio-online.js
 245-fim-do-programa.js
 246-fecho.html

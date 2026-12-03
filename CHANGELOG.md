@@ -2,6 +2,9 @@
 
 O histórico detalhado de cada versão está em [`docs/ESPECIFICACAO.md`](docs/ESPECIFICACAO.md). Resumo das versões mais recentes:
 
+## 1.234
+- A hora da app passa a vir de um relógio online (servidor), em vez do relógio do aparelho — certa mesmo que o computador ou tablet esteja com a hora errada
+
 ## 1.233
 - iPad: a barra de ações (ex.: «Importar PAA… · Exportar .ics · Opções») já não fica presa no cabeçalho a tapar o título e os ícones, em todos os temas e módulos
 - Espelho da rede da escola (eduspruce.github.io) atualizado: estava parado na versão 1.198

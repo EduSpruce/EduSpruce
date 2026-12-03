@@ -1,0 +1,2 @@
+/* Relógio online (/relogio.js): se o relógio do aparelho estiver errado mais de 1 min, redesenha a vista com a hora do servidor */
+document.addEventListener('es-relogio',e=>{try{if(Math.abs(e.detail.diferenca)<60000||window.__esRelRedesenhou)return;window.__esRelRedesenhou=true;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;if(document.querySelector('.modal.show,dialog[open]'))return;if(typeof go==='function'&&typeof VIEW!=='undefined'&&VIEW)go(VIEW)}catch(_){}});
