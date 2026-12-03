@@ -2,6 +2,10 @@
 
 O histórico detalhado de cada versão está em [`docs/ESPECIFICACAO.md`](docs/ESPECIFICACAO.md). Resumo das versões mais recentes:
 
+## 1.233
+- iPad: a barra de ações (ex.: «Importar PAA… · Exportar .ics · Opções») já não fica presa no cabeçalho a tapar o título e os ícones, em todos os temas e módulos
+- Espelho da rede da escola (eduspruce.github.io) atualizado: estava parado na versão 1.198
+
 ## 1.232
 - Jornal: novo separador Entrevistas, com guiões editáveis e o guião «À conversa com um(a) aluno/a do PROFIJ»
 - Entrevistas: o aluno responde no telemóvel numa ligação privada e cifrada (com QR code) e as respostas chegam sozinhas

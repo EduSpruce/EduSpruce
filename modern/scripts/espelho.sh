@@ -26,5 +26,6 @@ git commit -qm "${1:-Atualizar espelho} ($(cat versao.json))
 
 Co-Authored-By: ${ES_COAUTOR:-Claude Opus 5.5 <noreply@anthropic.com>}
 Claude-Session: ${CLAUDE_SESSION:-https://claude.ai/code}"
-git push -q origin HEAD:main 2>&1 | grep -iv "moved\|location\|\.git$" || true
+if ! out=$(git push -q origin HEAD:main 2>&1); then echo "$out" >&2; echo "ESPELHO NÃO PUBLICADO: o push para EduSpruce/eduspruce.github.io falhou (ligar o repositório à sessão com acesso de escrita)" >&2; exit 1; fi
+echo "$out" | grep -iv "moved\|location\|\.git$" || true
 echo "espelho: $(git log --oneline -1)"
