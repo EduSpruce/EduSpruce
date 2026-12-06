@@ -30,12 +30,12 @@ async function gxEditor(m,d){const M=await gxModelo(d.modelo);if(!M){m.innerHTML
   let sn=GXU.folha;if(sn==='@alunos'){if(!GXU.aluno||!fo.alunos.some(a=>a.S.name===GXU.aluno))GXU.aluno=fo.alunos[0].S.name;sn=GXU.aluno}
   const Sx=W.S(sn);
   m.innerHTML=`<div class="rvhd"><button class="btn" id="gx-v">${ic('back',15)} Grelhas</button><h2 style="min-width:0"><input id="gx-tit" class="gx-tit" value="${esc(d.titulo||'')}" maxlength="160" aria-label="Título"></h2><span class="rvsp"></span>
-     <button class="btn" id="gx-zm" title="Reduzir">−</button><button class="btn" id="gx-zf" title="Ajustar à largura">${GXU.zoom?Math.round(GXU.zoom*100)+'%':'Ajustar'}</button><button class="btn" id="gx-zp" title="Ampliar">+</button>
+     <button class="btn" id="gx-max" title="Aumentar a grelha para o ecrã inteiro (Esc para sair)">${document.body.classList.contains('gx-max')?'⤡ Reduzir':'⤢ Aumentar'}</button><button class="btn" id="gx-zm" title="Reduzir">−</button><button class="btn" id="gx-zf" title="Ajustar à largura">${GXU.zoom?Math.round(GXU.zoom*100)+'%':'Ajustar'}</button><button class="btn" id="gx-zp" title="Ampliar">+</button>
      <button class="btn pri" id="gx-pdf">${ic('download',14)} PDF desta folha</button><button class="btn" id="gx-pdft">${ic('download',14)} PDF de tudo</button><button class="btn" id="gx-imp">${ic('printer',14)} Imprimir</button><button class="btn" id="gx-mais" title="Mais">⋯</button></div>
    <div class="seg rvtabs">${F.map(f=>`<button type="button" data-gxt="${esc(f.k)}" class="${f.k===GXU.folha?'on':''}">${esc(f.n)}</button>`).join('')}</div>
    ${GXU.folha==='@alunos'?`<div class="rvrow" style="margin:8px 0"><label for="gx-al"><b>Formando</b></label><select id="gx-al">${fo.alunos.map(a=>`<option value="${esc(a.S.name)}" ${a.S.name===sn?'selected':''}>${esc(GRG.str(W.get(GRG.AFM,a.row,3)))} · ${esc(GRG.str(W.get(GRG.AFM,a.row,4)))}</option>`).join('')}</select><button class="btn" id="gx-ala">‹</button><button class="btn" id="gx-als">›</button><button class="btn" id="gx-pdfa">${ic('download',14)} PDF de todos os formandos</button></div>`:''}
    <div class="gx-wrap" id="gx-wrap"><div id="gx-sz" style="position:relative"><div class="gx-zoom" id="gx-zoom" style="position:absolute;left:0;top:0"><div class="gx-sheet" id="gx-sheet"></div></div></div></div>`;
-  $('#gx-v').onclick=()=>{GXU.doc=null;GXU.W=null;vReview()};
+  $('#gx-v').onclick=()=>{GXU.doc=null;GXU.W=null;document.body.classList.remove('gx-max');vReview()};
   $('#gx-tit').onchange=e=>{d.titulo=e.target.value.trim().slice(0,160);d.alt=Date.now();save()};
   m.querySelectorAll('[data-gxt]').forEach(b=>b.onclick=()=>{GXU.folha=b.dataset.gxt;vReview()});
   const al=$('#gx-al');if(al){al.onchange=()=>{GXU.aluno=al.value;vReview()};const idx=fo.alunos.findIndex(a=>a.S.name===sn);$('#gx-ala').disabled=idx<=0;$('#gx-als').disabled=idx>=fo.alunos.length-1;
@@ -45,6 +45,7 @@ async function gxEditor(m,d){const M=await gxModelo(d.modelo);if(!M){m.innerHTML
   $('#gx-pdf').onclick=e=>gxPdf(W,[sn],GRG.nomePdf(W,GXU.folha==='@alunos'?'@aluno':sn,GXU.folha==='@alunos'?GRG.str(W.get(sn,11,11))+' '+GRG.str(W.get(sn,11,4)):null),e.currentTarget);
   $('#gx-pdft').onclick=e=>{const L=[];for(const f of F){if(f.k==='@alunos')f.alunos.forEach(a=>L.push(a.S.name));else L.push(f.k)}gxPdf(W,L,GRG.nomePdf(W,'@tudo'),e.currentTarget)};
   $('#gx-imp').onclick=()=>gxImprimir(W,[sn]);
+  $('#gx-max').onclick=()=>{document.body.classList.toggle('gx-max');vReview()};
   $('#gx-mais').onclick=()=>gxMaisDlg(W,d);
   gxDesenhar(W,Sx);
   if(!gxEditor._r){gxEditor._r=1;addEventListener('resize',()=>{if(GXU.doc&&!GXU.zoom&&UI.rvTab==='gx'){const W2=GXU.W;const s2=W2&&W2.S(GXU.folha==='@alunos'?GXU.aluno:GXU.folha);if(s2)gxDesenhar(W2,s2)}})}}
@@ -86,7 +87,7 @@ function gxMudar(W,Sx,a,v){const d=W.doc;const ant=d.v[Sx.name]&&a in d.v[Sx.nam
   W.set(Sx.name,a,val);const msgs=GRG.depois(W,Sx.name,a,true);d.alt=Date.now();save();msgs.forEach(t=>toast(t,'aviso'));
   const F=GRG.folhas(W);if(GXU.folha!=='@alunos'&&!F.some(f=>f.k===GXU.folha)){GXU.folha=F[0].k}
   if(['E50','E457','F4'].includes(a)&&Sx.name===GRG.AFM){vReview();return}gxDesenhar(W,Sx)}
-document.addEventListener('keydown',e=>{if(!GXU.doc||UI.rvTab!=='gx')return;if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.target.closest('input,textarea,select')){const h=GXU.hist.filter(x=>x.doc===GXU.doc).pop();if(!h)return;e.preventDefault();GXU.hist.splice(GXU.hist.lastIndexOf(h),1);const W=GXU.W;if(h.ant===undefined){delete W.dv(h.sn)[h.a]}else W.dv(h.sn)[h.a]=h.ant;W.limpar();GRG.depois(W,h.sn,h.a,false);save();vReview()}});
+document.addEventListener('keydown',e=>{if(!GXU.doc||UI.rvTab!=='gx')return;if(e.key==='Escape'&&document.body.classList.contains('gx-max')&&!e.target.closest('input,textarea,select')&&!document.querySelector('#drawer.on')){document.body.classList.remove('gx-max');vReview();return}if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.target.closest('input,textarea,select')){const h=GXU.hist.filter(x=>x.doc===GXU.doc).pop();if(!h)return;e.preventDefault();GXU.hist.splice(GXU.hist.lastIndexOf(h),1);const W=GXU.W;if(h.ant===undefined){delete W.dv(h.sn)[h.a]}else W.dv(h.sn)[h.a]=h.ant;W.limpar();GRG.depois(W,h.sn,h.a,false);save();vReview()}});
 function gxMacro(W,Sx,mc){const m=String(mc).replace(/^.*!/,'').toLowerCase();
   if(/pdf/.test(m))return $('#gx-pdf').click();if(/imprimir|print/.test(m))return $('#gx-imp').click();if(/guardar|save/.test(m)){saveNow();return toast('Grelha guardada!','ok')}
   if(/painel|irpara|inicio|home|voltar|sair/.test(m)){GXU.folha=GRG.tipo(W.M)==='grelha'?GRG.AFM:null;return vReview()}
@@ -124,4 +125,5 @@ async function gxImprimir(W,L){const P=await gxPaginasHtml(W,L);const fr=documen
 (()=>{const st=document.createElement('style');st.textContent=GX_FONTES+GR.css+`
 html body .gx-wrap{overflow:auto;background:#e7e5e4;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;max-height:calc(100vh - 230px);min-height:300px}
 html body .gx-zoom{transform-origin:0 0;box-shadow:0 2px 12px #0002}html body .gx-tit{font:inherit;font-weight:700;border:1px solid transparent;background:transparent;width:min(60vw,640px);padding:4px 6px;border-radius:8px}html body .gx-tit:hover,html body .gx-tit:focus{border-color:var(--line);background:var(--panel)}
-@media (prefers-color-scheme:dark){html body .gx-wrap{background:#2a2624}}`;document.head.appendChild(st)})();
+@media (prefers-color-scheme:dark){html body .gx-wrap{background:#2a2624}}
+html body.gx-max .cab,html body.gx-max .top,html body.gx-max .rod,html body.gx-max .rvnav{display:none!important}html body.gx-max #view{max-width:none;padding:8px 12px}html body.gx-max .gx-wrap{max-height:calc(100vh - 150px)}`;document.head.appendChild(st)})();
