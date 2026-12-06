@@ -30,3 +30,8 @@ table{border-collapse:collapse;width:100%}th,td{padding:6px 8px;border-bottom:1p
 @media (max-width:820px){.cab{grid-template-columns:auto 1fr auto;padding:8px 10px;gap:8px}.cab .lg{height:40px}.cab .lg-d{height:28px}.cab .inst{font-size:11px}.cab .inst b{font-size:13px}html body .rv{flex-direction:column}html body .rvnav{position:static;flex:none;width:100%;flex-direction:row;flex-wrap:wrap}html body .rvnav .rvbrand{display:none}#view{padding:10px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media print{.cab,.rod,.top,#drawer,#dwscrim,#toast{display:none!important}}
+/* cartões (Avaliações, Enunciados, Turmas): botões dentro do cartão e barra superior limpa */
+html body #view .rvcard{position:relative;min-width:0;overflow:hidden;border-top:1px solid var(--line);padding-top:18px}html body #view .rvcard::before{content:'';position:absolute;left:0;right:0;top:0;height:4px;background:#c2410c}
+html body #view .rvcard:hover{border-color:#c2410c}
+html body #view .rvcard .btn{white-space:normal;max-width:100%;text-align:left;line-height:1.25}
+html body #view .rvcard .rvbar,html body #view .rvcard>div{display:flex;flex-wrap:wrap;gap:8px;max-width:100%}

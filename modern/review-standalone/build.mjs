@@ -37,13 +37,14 @@ const REF=path.join(RAIZ,'review/ref');const refs={};
 for(const c of fs.readdirSync(REF))for(const f of fs.readdirSync(path.join(REF,c)))if(f.endsWith('.webp'))refs[c+'/'+f.replace(/\.webp$/,'')]='data:image/webp;base64,'+fs.readFileSync(path.join(REF,c,f)).toString('base64');
 const ver=JSON.parse(ler(path.join(RAIZ,'versao.json')));const VERSAO='1.0 · EduSpruce '+(ver.versao||ver.v||'');
 const css=ler(path.join(AQUI,'base.css'));
+const LIBS=['html2canvas.min.js','jspdf.umd.min.js'].map(f=>ler(path.join(AQUI,'lib',f)));const LIBH=LIBS.map(x=>"'sha256-"+crypto.createHash('sha256').update(x).digest('base64')+"'").join(' ');
 const LOGOS={};for(const k of ['episj','adisj','fse'])LOGOS[k]='data:image/webp;base64,'+fs.readFileSync(path.join(AQUI,'logos',k+'.webp')).toString('base64');
 function pagina(web){
   const cab=`const RV_WEB=${web};const RV_VERSAO=${JSON.stringify(VERSAO)};const ICONS=${JSON.stringify(usados)};const RV_LOGOS=${JSON.stringify(LOGOS)};\n`+
     (web?"const rvRefU=x=>'../ref/'+x+'.webp';\n":`const RV_REFS_DADOS=${JSON.stringify(refs)};const rvRefU=x=>RV_REFS_DADOS[x]||'';\n`);
   const js=cab+prelude+'\n'+rv+'\n'+extras;
   const h=crypto.createHash('sha256').update(js).digest('base64');
-  const csp=`default-src 'none'; script-src 'sha256-${h}'; style-src 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob:; font-src 'self' data:; connect-src https:; ${web?"manifest-src 'self'; worker-src 'self'; ":''}object-src 'none'; base-uri 'none'; form-action 'none'`;
+  const csp=`default-src 'none'; script-src 'sha256-${h}' ${LIBH}; style-src 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob:; font-src 'self' data:; connect-src https:; ${web?"manifest-src 'self'; worker-src 'self'; ":''}object-src 'none'; base-uri 'none'; form-action 'none'`;
   return {js,html:`<!doctype html>
 <html lang="pt-PT">
 <head>
@@ -67,6 +68,7 @@ ${css}</style>
 <footer class="rod"><img src="${LOGOS.fse}" alt="Açores 2030 · Governo dos Açores · Portugal 2030 · Cofinanciado pela União Europeia"></footer>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript><p style="padding:20px">É preciso ativar o JavaScript no navegador.</p></noscript>
+${LIBS.map(x=>'<script>'+x+'</script>').join('\n')}
 <script>${js}</script>
 </body>
 </html>

@@ -36,8 +36,25 @@ function rvDadosV(m){const d=RV();const nAl=d.av.reduce((s,a)=>s+a.al.length,0);
 /* sem turma: leva às Turmas */
 {const _n=rvNovaDlg;rvNovaDlg=function(){if(!rvTurmas().length){UI.rvTab='tur';UI.rvEd=null;vReview();return toast('Crie primeiro a turma (curso e alunos).','aviso')}return _n.apply(this,arguments)}}
 /* a página privada do aluno precisa da conta EduSpruce: aqui fica o relatório */
-rvAlPartilhar=function(m,av,E,al){m.innerHTML=`<section class="rvpanel"><h3>${ic('printer',16)} Relatório individual</h3><p class="hint" style="margin-top:0">Imprima ou guarde em PDF e entregue ao aluno.</p><button class="btn pri" id="rv-rel">${ic('printer',14)} Relatório individual (imprimir / PDF)</button></section>
-  <section class="rvpanel"><h3>${ic('send',16)} Página privada do aluno</h3><p class="hint" style="margin:0">${esc(RV_SO_ES)}</p></section>`;$('#rv-rel').onclick=()=>rvRelatorio(av,E,[al])};
+rvAlPartilhar=function(m,av,E,al){m.innerHTML=`<section class="rvpanel"><h3>${ic('printer',16)} Relatório individual</h3><p class="hint" style="margin-top:0">Exporte em PDF (ou imprima) e entregue ao aluno.</p><div class="rvbar"><button class="btn pri" id="rv-pdf">${ic('download',14)} Exportar PDF</button><button class="btn" id="rv-rel">${ic('printer',14)} Imprimir</button></div><p class="hint">O PDF fica com o nome «${esc(rvPdfNome(al))}».</p></section>
+  <section class="rvpanel"><h3>${ic('send',16)} Página privada do aluno</h3><p class="hint" style="margin:0">${esc(RV_SO_ES)}</p></section>`;$('#rv-rel').onclick=()=>rvRelatorio(av,E,[al]);$('#rv-pdf').onclick=e=>rvPdfAluno(av,E,al,e.currentTarget)};
+/* PDF descarregado diretamente: «Teste Prático - Nome do Aluno - M3 TIC.pdf» (sem a janela de impressão) */
+const rvPdfNome=al=>('Teste Prático - '+String(al.nome||'Aluno').replace(/[\\/:*?"<>|#&'%{}$!`=@+]/g,' ').replace(/\s+/g,' ').trim()+' - M3 TIC').slice(0,150)+'.pdf';
+function rvRelHtml(av,E,L){let h='';const o=window.open;window.open=()=>({document:{write:x=>{h+=x},close(){}},print(){},focus(){}});try{rvRelatorio(av,E,L)}finally{window.open=o}return h}
+async function rvPdfAluno(av,E,al,btn){if(!window.jspdf||!window.html2canvas)return toast('Não foi possível criar o PDF neste navegador.','erro');
+  const html=rvRelHtml(av,E,[al]);if(!html)return;if(btn){btn.disabled=true;btn.dataset.t=btn.innerHTML;btn.innerHTML=ic('download',14)+' A criar o PDF…'}
+  const fr=document.createElement('iframe');fr.setAttribute('aria-hidden','true');fr.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;background:#fff';document.body.appendChild(fr);
+  try{await new Promise(ok=>{fr.onload=ok;fr.srcdoc=html});const d=fr.contentDocument;d.body.style.margin='0';d.body.style.padding='0 38px';
+    await Promise.all([...d.images].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r})));fr.style.height=(d.documentElement.scrollHeight+20)+'px';
+    const ESC=2,cv=await window.html2canvas(d.body,{scale:ESC,backgroundColor:'#ffffff',useCORS:true,logging:false,windowWidth:794});
+    const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait'});const MX=0,MY=12,W=210,H=297-2*MY;const pxmm=cv.width/W,lim=Math.floor(H*pxmm);
+    const top0=d.body.getBoundingClientRect().top;const cortes=[...d.body.querySelectorAll('header,.rvcl,h1,.sub,.tot,h2,tr,p,figure,footer,table')].map(e=>Math.round((e.getBoundingClientRect().bottom-top0)*ESC)).filter(y=>y>0).sort((a,b)=>a-b);
+    let y=0,pg=0;while(y<cv.height-4){let fim=Math.min(cv.height,y+lim);if(fim<cv.height){const c=cortes.filter(v=>v>y+lim*.5&&v<=y+lim);if(c.length)fim=c[c.length-1]}
+      const sl=document.createElement('canvas');sl.width=cv.width;sl.height=fim-y;sl.getContext('2d').drawImage(cv,0,y,cv.width,fim-y,0,0,cv.width,fim-y);
+      if(pg)pdf.addPage();pdf.addImage(sl.toDataURL('image/jpeg',.92),'JPEG',MX,MY,W,(fim-y)/pxmm);pg++;y=fim}
+    pdf.setProperties({title:rvPdfNome(al).replace(/\.pdf$/,''),author:S.cfg.professor||'',creator:'Spruce Review'});pdf.save(rvPdfNome(al));rvLog(al,'Relatório exportado em PDF');save();toast('PDF descarregado: '+rvPdfNome(al),'ok')}
+  catch(e){console.warn(e);toast('Não foi possível criar o PDF: '+(e&&e.message||e),'erro')}
+  finally{fr.remove();if(btn){btn.disabled=false;btn.innerHTML=btn.dataset.t}}}
 rvPortalTodosDlg=function(){toast(RV_SO_ES,'aviso')};
 /* arranque */
 (async()=>{$('#dw-x').onclick=closeDrawer;$('#dwscrim').onclick=closeDrawer;addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
