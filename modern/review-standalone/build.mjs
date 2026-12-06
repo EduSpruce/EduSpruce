@@ -40,7 +40,7 @@ const REF=path.join(RAIZ,'review/ref');const refs={};
 for(const c of fs.readdirSync(REF))for(const f of fs.readdirSync(path.join(REF,c)))if(f.endsWith('.webp'))refs[c+'/'+f.replace(/\.webp$/,'')]='data:image/webp;base64,'+fs.readFileSync(path.join(REF,c,f)).toString('base64');
 const ver=JSON.parse(ler(path.join(RAIZ,'versao.json')));const VERSAO=ler(path.join(AQUI,'VERSAO')).trim(); // versão da ferramenta independente (1.0 = primeira versão estável); mudar a cada atualização
 const css=ler(path.join(AQUI,'base.css'));
-const LIBS=['html2canvas.min.js','jspdf.umd.min.js','fflate.min.js'].map(f=>ler(path.join(AQUI,'lib',f)));const LIBH=LIBS.map(x=>"'sha256-"+crypto.createHash('sha256').update(x).digest('base64')+"'").join(' ');
+const LIBS=['html2canvas.min.js','jspdf.umd.min.js','fflate.min.js','pdfjs.min.js','pdfjs.worker.min.js'].map(f=>ler(path.join(AQUI,'lib',f)));const LIBH=LIBS.map(x=>"'sha256-"+crypto.createHash('sha256').update(x).digest('base64')+"'").join(' ');
 const LOGOS={};for(const k of ['episj','adisj','fse'])LOGOS[k]='data:image/webp;base64,'+fs.readFileSync(path.join(AQUI,'logos',k+'.webp')).toString('base64');
 function pagina(web){
   const cab=`const RV_WEB=${web};const RV_VERSAO=${JSON.stringify(VERSAO)};const ICONS=${JSON.stringify(usados)};const RV_LOGOS=${JSON.stringify(LOGOS)};\n`+
