@@ -8,6 +8,7 @@ function rvTurmaDlg(t){const novo=!t;t=t||{id:uid(),nome:'',ck:'',alunos:[]};
   const lista=(t.alunos||[]).map(a=>(a.num?a.num+';':'')+a.nome).join('\n');
   openDrawer(novo?'Nova turma':'Editar turma',`<div class="ed"><label>Nome da turma</label><input id="rvt-n" maxlength="60" value="${esc(t.nome)}" placeholder="Ex.: 10.º A">
    <label>Curso</label><select id="rvt-c">${RV_CURSOS.map(c=>`<option value="${c.k}" ${(t.ck||rvCursoDe(t))===c.k?'selected':''}>${esc(c.n)}</option>`).join('')}</select>
+   <label>Código do projeto <span class="mut">(opcional, aparece nos relatórios)</span></label><input id="rvt-pj" maxlength="60" value="${esc(t.projeto||'')}" placeholder="ACORES2030-FSE+-…">
    <label>Alunos</label><p class="hint" style="margin-top:0">Um por linha: <code>número;nome</code> ou só o nome. Pode colar do Excel.</p><textarea id="rvt-a" rows="12" placeholder="1;Aluno Exemplo&#10;2;Aluna Exemplo">${esc(lista)}</textarea>
    <div class="rvbar" style="margin-top:12px"><button class="btn pri" id="rvt-ok">${ic('check',14)} Guardar</button>${novo?'':`<button class="btn" id="rvt-del">${ic('trash',14)} Apagar turma</button>`}</div></div>`);
   $('#rvt-ok').onclick=()=>{const nome=$('#rvt-n').value.trim();if(!nome)return toast('Escreva o nome da turma','erro');const ck=$('#rvt-c').value;const C=rvCurso(ck);
@@ -15,17 +16,19 @@ function rvTurmaDlg(t){const novo=!t;t=t||{id:uid(),nome:'',ck:'',alunos:[]};
     String($('#rvt-a').value).split(/\r?\n/).forEach((l,i)=>{const c=l.split(/[;\t]/).map(s=>s.trim().replace(/^"|"$/g,'')).filter(Boolean);if(!c.length)return;
       let num='',nm=c[0];if(c.length>1&&/^\d{1,3}$/.test(c[0])){num=c[0];nm=c[1]}else{const x=nm.match(/^(\d{1,3})[\s.)-]+(.+)$/);if(x){num=x[1];nm=x[2]}}
       if(/^(n|n\.º|num|número|nome)$/i.test(nm))return;const v=ant.get(normT(nm));al.push({id:v?v.id:uid(),num:num||String(al.length+1),nome:nm.slice(0,120)})});
-    Object.assign(t,{nome:nome.slice(0,60),ck,curso:C?C.n:'',disciplina:'TIC',oferta:'profissional',alunos:al});if(novo)S.turmas.push(t);save();closeDrawer();toast('Turma guardada · '+al.length+' alunos','ok');vReview()};
+    Object.assign(t,{nome:nome.slice(0,60),projeto:$('#rvt-pj').value.trim().slice(0,60),ck,curso:C?C.n:'',disciplina:'TIC',oferta:'profissional',alunos:al});if(novo)S.turmas.push(t);save();closeDrawer();toast('Turma guardada · '+al.length+' alunos','ok');vReview()};
   const d=$('#rvt-del');if(d)d.onclick=()=>{if(!confirm('Apagar a turma «'+t.nome+'»? As avaliações já criadas ficam.'))return;S.turmas=S.turmas.filter(x=>x!==t);save();closeDrawer();vReview()}}
 function rvBaixarTxt(nome,txt,tipo){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:tipo||'application/json'}));a.download=nome;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function rvDadosV(m){const d=RV();const nAl=d.av.reduce((s,a)=>s+a.al.length,0);const kb=Math.round(rvEstadoTxt().length/1024);
-  m.innerHTML=rvHd('gear','Dados e definições','')+`<section class="rvpanel"><h3>${ic('pencil',16)} Professor</h3><div class="ed"><label>Nome (aparece nos relatórios e no histórico)</label><input id="rvd-p" maxlength="80" value="${esc(S.cfg.professor||'')}"></div></section>
+  m.innerHTML=rvHd('gear','Dados e definições','')+`<section class="rvpanel"><h3>${ic('pencil',16)} Escola, professor e disciplina</h3><p class="hint" style="margin-top:0">Aparecem no cabeçalho da app, nos relatórios e no histórico.</p><div class="ed">
+    <label>Escola</label><input data-rvcf="escola" maxlength="120" value="${esc(S.cfg.escola||'')}"><label>Ano letivo</label><input data-rvcf="ano" maxlength="20" value="${esc(S.cfg.ano||'')}" placeholder="2026/2027">
+    <label>Professor</label><input data-rvcf="professor" maxlength="80" value="${esc(S.cfg.professor||'')}"><label>Disciplina</label><input data-rvcf="disciplina" maxlength="80" value="${esc(S.cfg.disciplina||'')}"></div></section>
    <section class="rvpanel"><h3>${ic('download',16)} Cópia de segurança</h3><p class="hint" style="margin-top:0">Tudo fica guardado só neste navegador (${S.turmas.length} turmas, ${d.av.length} avaliações, ${nAl} sites, ${d.enun.length} enunciados · ${kb} KB). Descarregue uma cópia regularmente: se limpar os dados do navegador ou mudar de computador, é com ela que recupera tudo. Contém nomes de alunos: guarde-a num local seguro.</p>
     <div class="rvbar"><button class="btn pri" id="rvd-exp">${ic('download',14)} Descarregar cópia</button><label class="btn" for="rvd-f">${ic('upload',14)} Abrir cópia…</label><input type="file" id="rvd-f" accept=".json,application/json" hidden></div></section>
    <section class="rvpanel"><h3>${ic('trash',16)} Apagar</h3><p class="hint" style="margin-top:0">Apaga todos os dados desta ferramenta neste navegador.</p><button class="btn" id="rvd-del">${ic('trash',14)} Apagar tudo</button></section>
    ${RV_WEB?`<section class="rvpanel"><h3>${ic('file',16)} Versão num só ficheiro</h3><p class="hint" style="margin-top:0">A mesma ferramenta num ficheiro HTML que abre sem internet instalada. A análise automática dos sites funciona melhor aqui, na webapp.</p><a class="btn" href="Spruce-Review.html" download>${ic('download',14)} Descarregar HTML</a></section>`:''}
    <p class="hint">Spruce Review ${RV_VERSAO} · ${RV_WEB?'webapp':'ficheiro HTML'} · parte da EduSpruce.</p>`;
-  $('#rvd-p').onchange=e=>{S.cfg.professor=e.target.value.trim().slice(0,80);save();toast('Guardado','ok')};
+  m.querySelectorAll('[data-rvcf]').forEach(i=>i.onchange=()=>{const k=i.dataset.rvcf;S.cfg[k]=i.value.trim().slice(0,+i.maxLength||120)||RV_ESC_DEF[k];i.value=S.cfg[k];save();rvCabApp();toast('Guardado','ok')});
   $('#rvd-exp').onclick=()=>rvBaixarTxt('spruce-review-copia-'+isoHoje()+'.json',rvEstadoTxt());
   $('#rvd-f').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(String(r.result));if(!o||o.app!=='spruce-review')throw 0;
       if(!confirm('Substituir os dados deste navegador pelos da cópia de '+new Date(o.t||Date.now()).toLocaleString('pt-PT')+'?'))return;rvAplicarEstado(o);saveNow();UI.rvEd=null;UI.rvTab='av';vReview();toast('Cópia aberta','ok')}catch(_){toast('Ficheiro inválido: não é uma cópia do Spruce Review','erro')}};r.readAsText(f)};
@@ -38,5 +41,5 @@ rvAlPartilhar=function(m,av,E,al){m.innerHTML=`<section class="rvpanel"><h3>${ic
 rvPortalTodosDlg=function(){toast(RV_SO_ES,'aviso')};
 /* arranque */
 (async()=>{$('#dw-x').onclick=closeDrawer;$('#dwscrim').onclick=closeDrawer;addEventListener('keydown',e=>{if(e.key==='Escape')closeDrawer()});
-  await rvCarregar();RV();if(!S.turmas.length&&!RV().av.length)UI.rvTab='tur';vReview();
+  await rvCarregar();rvCabApp();RV();if(!S.turmas.length&&!RV().av.length)UI.rvTab='tur';vReview();
   if(RV_WEB&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})})();

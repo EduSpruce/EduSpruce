@@ -17,6 +17,9 @@ const T=[
   ["RV_REF+((E&&E.curso)||'agro')+'/'+ref+'.webp'","rvRefU(((E&&E.curso)||'agro')+'/'+ref)",1],
   ['${RV_REF}${k}/${r}.webp',"${rvRefU(k+'/'+r)}",2],
   ["['ref','image','Exemplos corretos']]","['ref','image','Exemplos corretos'],['tur','users','Turmas'],['dad','gear','Dados']]",1],
+  ['return `<section class="pg"><h1>','return `<section class="pg">${rvCabRel(av)}<h1>',1],
+  ["</figcaption></figure>`).join('')}`:''}</section>`};","</figcaption></figure>`).join('')}`:''}${rvRodRel()}</section>`};",1],
+  ['figcaption{font-size:11px;color:#555}</style>','figcaption{font-size:11px;color:#555}${RV_REL_CSS}</style>',1],
   ['{av:rvListaAv,enun:rvListaEnun,com:rvBanco,ref:rvRefs}','{av:rvListaAv,enun:rvListaEnun,com:rvBanco,ref:rvRefs,tur:rvTurmasV,dad:rvDadosV}',1],
 ];
 for(const [a,b,n] of T){const k=rv.split(a).length-1;if(k!==n)throw new Error(`troca não encaixa (${k}≠${n}): ${a}`);rv=rv.split(a).join(b)}
@@ -34,8 +37,9 @@ const REF=path.join(RAIZ,'review/ref');const refs={};
 for(const c of fs.readdirSync(REF))for(const f of fs.readdirSync(path.join(REF,c)))if(f.endsWith('.webp'))refs[c+'/'+f.replace(/\.webp$/,'')]='data:image/webp;base64,'+fs.readFileSync(path.join(REF,c,f)).toString('base64');
 const ver=JSON.parse(ler(path.join(RAIZ,'versao.json')));const VERSAO='1.0 · EduSpruce '+(ver.versao||ver.v||'');
 const css=ler(path.join(AQUI,'base.css'));
+const LOGOS={};for(const k of ['episj','adisj','fse'])LOGOS[k]='data:image/webp;base64,'+fs.readFileSync(path.join(AQUI,'logos',k+'.webp')).toString('base64');
 function pagina(web){
-  const cab=`const RV_WEB=${web};const RV_VERSAO=${JSON.stringify(VERSAO)};const ICONS=${JSON.stringify(usados)};\n`+
+  const cab=`const RV_WEB=${web};const RV_VERSAO=${JSON.stringify(VERSAO)};const ICONS=${JSON.stringify(usados)};const RV_LOGOS=${JSON.stringify(LOGOS)};\n`+
     (web?"const rvRefU=x=>'../ref/'+x+'.webp';\n":`const RV_REFS_DADOS=${JSON.stringify(refs)};const rvRefU=x=>RV_REFS_DADOS[x]||'';\n`);
   const js=cab+prelude+'\n'+rv+'\n'+extras;
   const h=crypto.createHash('sha256').update(js).digest('base64');
@@ -55,10 +59,12 @@ ${web?'<link rel="manifest" href="manifest.webmanifest">\n<link rel="icon" href=
 ${css}</style>
 </head>
 <body>
+<header class="cab" id="rv-cab"></header>
 <header class="top"><span class="logo" aria-hidden="true">${'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+usados.globo+'</svg>'}</span><b>Spruce <em>Review</em></b><span class="mut" style="font-size:13px">· avaliação dos sites · Módulo 03 de TIC</span><span class="sp"></span><span id="rv-gu" aria-live="polite"></span></header>
 <div id="view"><p class="hint">A abrir…</p></div>
 <div id="dwscrim"></div>
 <aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="dw-t"><div class="dwh"><b id="dw-t"></b><button class="btn" id="dw-x">Fechar</button></div><div class="dwb" id="dw-b"></div></aside>
+<footer class="rod"><img src="${LOGOS.fse}" alt="Açores 2030 · Governo dos Açores · Portugal 2030 · Cofinanciado pela União Europeia"></footer>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript><p style="padding:20px">É preciso ativar o JavaScript no navegador.</p></noscript>
 <script>${js}</script>

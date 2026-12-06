@@ -2,6 +2,10 @@
 
 O histórico detalhado de cada versão está em [`docs/ESPECIFICACAO.md`](docs/ESPECIFICACAO.md). Resumo das versões mais recentes:
 
+## 1.236
+- Spruce Review: temas de Turismo Ambiental e Rural iguais aos do teste oficial (Roteiro de Turismo de Natureza em São Jorge; Turismo Rural e Sustentável nos Açores), com descrição e conteúdos possíveis no enunciado
+- Spruce Review independente: cabeçalho da escola (logótipos, ano letivo, professor, disciplina) na app e nos relatórios, com os logótipos dos fundos europeus em baixo
+
 ## 1.235
 - Spruce Review também fora da conta: webapp em eduspruce.pt/review/app/ (instalável, funciona sem rede) e ficheiro HTML único, com turmas, enunciados, análise automática, correção e relatórios guardados no navegador e cópia de segurança
 
