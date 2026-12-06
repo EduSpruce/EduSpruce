@@ -2,6 +2,9 @@
 
 O histórico detalhado de cada versão está em [`docs/ESPECIFICACAO.md`](docs/ESPECIFICACAO.md). Resumo das versões mais recentes:
 
+## 1.235
+- Spruce Review também fora da conta: webapp em eduspruce.pt/review/app/ (instalável, funciona sem rede) e ficheiro HTML único, com turmas, enunciados, análise automática, correção e relatórios guardados no navegador e cópia de segurança
+
 ## 1.234
 - A hora da app passa a vir de um relógio online (servidor), em vez do relógio do aparelho — certa mesmo que o computador ou tablet esteja com a hora errada
 
