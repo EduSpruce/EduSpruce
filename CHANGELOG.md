@@ -2,6 +2,10 @@
 
 O histórico detalhado de cada versão está em [`docs/ESPECIFICACAO.md`](docs/ESPECIFICACAO.md). Resumo das versões mais recentes:
 
+## 1.237
+- Spruce Review: correção automática mais inteligente — tema reconhecido pelos conteúdos do teste, páginas de modelo, em inglês ou repetidas não contam, blocos detetados com mais rigor (capa, imagem com legenda, vídeo incorporado, tabela, fontes), endereço confirmado com o nome e número do aluno, extensões e ligações verificadas com mais cuidado
+- Spruce Review: sem dados para decidir não sugere pontos (fica por rever); o que o professor apaga fica vazio; a nota final passa a inteira, com um só arredondamento
+
 ## 1.236
 - Spruce Review: temas de Turismo Ambiental e Rural iguais aos do teste oficial (Roteiro de Turismo de Natureza em São Jorge; Turismo Rural e Sustentável nos Açores), com descrição e conteúdos possíveis no enunciado
 - Spruce Review independente: cabeçalho da escola (logótipos, ano letivo, professor, disciplina) na app e nos relatórios, com os logótipos dos fundos europeus em baixo

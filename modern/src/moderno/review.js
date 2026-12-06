@@ -59,130 +59,245 @@ const rvEn=id=>RV().enun.find(e=>e.id===id)||RV().enun[0]||rvEnunPadrao();
 const rvRef=(E,ref)=>ref?RV_REF+((E&&E.curso)||'agro')+'/'+ref+'.webp':'';
 const rvMax=E=>E.crit.reduce((s,c)=>s+(+c.pts||0),0);
 const rvTot=(al,E,k)=>{const P=al[k||'pts']||{};let t=0,n=0;E.crit.forEach(c=>{const v=P[c.id];if(v!=null&&v!==''){t+=+v||0;n++}});return {t,n,c:n===E.crit.length}};
-const rvVal=(t,E)=>{const m=rvMax(E)||1;return Math.round(t/m*200)/10};
+/* nota em valores: rvValX = exato (t×20/máx); rvVal = inteiro, um só arredondamento sobre o exato (x,5 sobe; epsilon para a vírgula flutuante) */
+const rvValX=(t,E)=>{const m=rvMax(E)||1;return (+t||0)*20/m};
+const rvVal=(t,E)=>Math.floor(rvValX(t,E)+.5+1e-9);
 const rvLog=(al,txt)=>{(al.hist=al.hist||[]).unshift({t:Date.now(),q:S.cfg.professor||'Professor',txt:String(txt).slice(0,300)});if(al.hist.length>300)al.hist.length=300};
 const rvBase=u=>{u=String(u||'').trim();if(!u)return '';if(!/^https?:\/\//i.test(u))u='https://'+u;try{const x=new URL(u);return x.origin+x.pathname.replace(/\/+$/,'')}catch(_){return ''}};
+const rvLnk=u=>/^https?:\/\//i.test(String(u||'').trim())?u:'#';
 const rvShot=(u,w,h)=>'https://s0.wp.com/mshots/v1/'+encodeURIComponent(u)+'?w='+(w>900?1280:w)+'&vpw='+w+'&vph='+(h||800);
 const rvNivel=(v,max)=>{if(v==null||v===''||!max)return -1;const r=v/max;return r<=0?0:r<=.3?1:r<=.6?2:r<=.85?3:4};
 let rvEstilo=null;
 /* ---------- análise automática ---------- */
 const RV_CORE=['wp/v2','oembed/1.0','wp-site-health/v1','wp-block-editor/v1','wp-abilities/v1','wasmer/v1','batch/v1','wp-abilities','akismet/v1'];
+/* família da extensão a partir do namespace (várias rotas da mesma extensão = 1) */
+const rvFam=n=>{const f=String(n||'').split('/')[0].toLowerCase();return /^(jetpack(-[a-z-]+)?|my-jetpack|wpcom|wpcomsh)$/.test(f)?'jetpack':f};
+/* blocos do próprio WordPress: wp-block-<nome> ou wp-block-<nome>-… não contam como extensão */
+const RV_CORE_BL=new Set(('archives audio avatar block breadcrumbs button buttons calendar categories code column columns comment comments cover cover-image details embed file footnotes form freeform gallery group heading home-link html icon image '+
+  'latest-comments latest-posts legacy-widget list list-item loginout math media-text missing more navigation navigation-link navigation-submenu nextpage page-list page-list-item pages-list paragraph pattern playlist '+
+  'post post-author post-comments post-content post-date post-excerpt post-featured-image post-navigation-link post-template post-terms post-title preformatted pullquote query quote read-more rss search separator shortcode '+
+  'site-logo site-tagline site-title social-link social-links spacer subhead tab tabs table tag-cloud template-part term terms-query text-columns verse video widget-group accordion accordion-item accordion-heading accordion-panel').split(' '));
+/* palavras sem valor para o tema (normalizadas, sem acentos) */
+const RV_GEN=new Set(('que para com por uma umas uns dos das nos nas aos pelo pela pelos pelas sao sua seu suas seus este esta estes estas isso isto esse essa mais muito muitos muitas tambem como onde quando sobre entre sem ate nao sim ser ter tem foi estao pode podem '+
+  'site pagina paginas inicio home blog bem vindo vinda vindos contacto contactos informacao informacoes util uteis geral principal principais apresentacao criacao destaque destacando apresentando valorizacao sugestoes '+
+  'outro outros outra outras todo todos toda todas cada nosso nossa nossos nossas the and for with you your').split(' '));
+const rvPal=s=>normT(String(s||'')).replace(/[^a-z0-9]+/g,' ').split(' ').filter(w=>w.length>=3&&!RV_GEN.has(w));
+/* radical: tira plural/género; só vale com 5 letras ou mais (senão compara a palavra inteira: «casa» ≠ «casamento») */
+const rvRad=w=>{const r=w.replace(/(oes|aes|ais|eis|ao|ns|m|s)$/,'').replace(/[aoe]$/,'');return r.length>=5?r:w};
+const rvRads=s=>new Set(rvPal(s).map(rvRad));
+const rvRadW=(s,M)=>{String(s||'').split(/[^0-9A-Za-zÀ-ÿ]+/).forEach(w=>{const p=rvPal(w)[0];if(p){const k=rvRad(p);if(!M.has(k))M.set(k,w.toLowerCase())}});return M};
+/* temas do enunciado, completados com descrição (d) e conteúdos (ct) do curso quando faltam */
+function rvTemas(E){const C=rvCurso(E&&E.curso);const CT=(C&&C.temas)||[];const L=Array.isArray(E&&E.temas)&&E.temas.length?E.temas:CT;
+  return L.filter(t=>t&&t.n).map(t=>{const o=CT.find(c=>normT(c.n)===normT(t.n))||{};const d=t.d||o.d||'';const ct=Array.isArray(t.ct)&&t.ct.length?t.ct:(o.ct||[]);
+    const nR=[...rvRads(t.n)];const oR=[...new Set([...rvRads(d),...rvRads(t.kw||o.kw||'')])].filter(w=>!nR.includes(w));
+    const W=rvRadW(t.kw||o.kw||'',rvRadW(d,rvRadW(t.n,new Map())));return {n:t.n,nR,oR,W,max:nR.length*3+oR.length,ct:ct.map(c=>[...rvRads(c)])}})}
+const rvTemaPont=(T,R)=>{const vn=T.nR.filter(w=>R.has(w)),vo=T.oR.filter(w=>R.has(w));return {s:vn.length*3+vo.length,vis:vn.concat(vo).map(w=>(T.W&&T.W.get(w))||w)}};
 const RV_PLACE=[/\[your [^\]]{2,40}\]/i,/lorem ipsum/i,/hello world/i,/olá,? mundo/i,/sample page/i,/página de exemplo/i,/just another wordpress/i,/só mais um site/i,/\[(nome|insira|inserir)[^\]]{0,30}\]/i,/this is an example page/i];
 const RV_EN=new Set('the and of to in is for with you your this that are on be as at by from or it can our we will have more about'.split(' '));
 const RV_PT=new Set('o a os as de do da dos das e em no na nos nas um uma para com por que se ao é são mais como pelo pela muito também'.split(' '));
-async function rvGet(u,ms){const c=new AbortController();const to=setTimeout(()=>c.abort(),ms||20000);try{const t0=performance.now();const r=await fetch(u,{signal:c.signal,credentials:'omit',cache:'no-store'});const dt=performance.now()-t0;
-  let j=null;try{j=await r.json()}catch(_){}return {ok:r.ok,st:r.status,j,dt,tp:+(r.headers.get('X-WP-TotalPages')||1)}}finally{clearTimeout(to)}}
-async function rvTodos(base,tipo){let out=[];for(let p=1;p<=5;p++){const r=await rvGet(`${base}/wp-json/wp/v2/${tipo}?per_page=100&page=${p}&_fields=id,title,link,parent,slug,content`);if(!r.ok||!Array.isArray(r.j))break;out=out.concat(r.j);if(p>=r.tp)break}return out}
-function rvTexto(h){const d=new DOMParser().parseFromString('<div>'+h+'</div>','text/html');return d}
+async function rvGet(u,ms,txt){const c=new AbortController();const to=setTimeout(()=>c.abort(),ms||20000);try{const t0=performance.now();const r=await fetch(u,{signal:c.signal,credentials:'omit',cache:'no-store'});const dt=performance.now()-t0;
+  let j=null,t='';if(txt){try{t=(await r.text()).slice(0,800000)}catch(_){}}else{try{j=await r.json()}catch(_){}}return {ok:r.ok,st:r.status,j,t,dt,tp:+(r.headers.get('X-WP-TotalPages')||1)||1}}finally{clearTimeout(to)}}
+async function rvTodos(base,tipo){let out=[];for(let p=1;p<=5;p++){let r;try{r=await rvGet(`${base}/wp-json/wp/v2/${tipo}?per_page=100&page=${p}&_fields=id,title,link,parent,slug,content`)}catch(_){break}if(!r.ok||!Array.isArray(r.j))break;out=out.concat(r.j);if(p>=r.tp||r.j.length<100)break}return out}
+function rvTexto(h){const d=new DOMParser().parseFromString('<div>'+String(h==null?'':h)+'</div>','text/html');d.querySelectorAll('script,style,noscript,template').forEach(e=>e.remove());return d}
+const rvDesc=h=>(rvTexto(h).body.textContent||'').replace(/\s+/g,' ').trim();
 /* analisa o que já foi lido (do site ou colado) */
 function rvAnalisarDados(E,base,root,pags,posts,extra){const an={t:Date.now(),base,ok:!!root,nome:'',desc:'',ns:[],plugins:[],pags:[],nPosts:posts.length,det:{},a11y:[],links:{ver:0,mal:[]},plac:[],dup:[],tema:null,perf:{},ling:{}};
-  if(root){an.nome=String(root.name||'').slice(0,200);an.desc=String(root.description||'').slice(0,300);an.ns=(root.namespaces||[]).map(String).slice(0,60)}
-  const host=(()=>{try{return new URL(base).host}catch(_){return ''}})();
-  const docs=[];const add=(o,tipo)=>{const h=(o.content&&o.content.rendered)||'';const d=rvTexto(h);const txt=(d.body.textContent||'').replace(/\s+/g,' ').trim();
-    const t=(o.title&&o.title.rendered)?rvTexto(o.title.rendered).body.textContent.trim():'(sem título)';docs.push({tipo,id:o.id,t,link:o.link||'',parent:+o.parent||0,d,txt,pal:txt?txt.split(' ').length:0})};
+  extra=extra||{};pags=Array.isArray(pags)?pags:[];posts=Array.isArray(posts)?posts:[];
+  const rootOk=!!(root&&Array.isArray(root.namespaces)&&root.namespaces.length);an.ok=rootOk;
+  if(root){an.nome=rvDesc(root.name).slice(0,200);an.desc=rvDesc(root.description).slice(0,300);an.ns=(Array.isArray(root.namespaces)?root.namespaces:[]).map(String).slice(0,60)}
+  const host=(()=>{try{return new URL(base).host.replace(/^www\./i,'')}catch(_){return ''}})();
+  const docs=[];const add=(o,tipo)=>{if(!o||typeof o!=='object')return;const h=String((o.content&&o.content.rendered)||'').replace(/<\/(p|h[1-6]|li|td|th|figcaption|blockquote|figure|div|section|cite)>|<br\s*\/?>/gi,'$& ');const d=rvTexto(h);const txt=(d.body.textContent||'').replace(/\s+/g,' ').trim();
+    const t=rvDesc(o.title&&o.title.rendered)||'(sem título)';const hs=[...d.querySelectorAll('h1,h2,h3')].map(e=>e.textContent).join(' ');
+    docs.push({tipo,id:o.id,t,link:o.link||'',parent:+o.parent||0,d,txt,hs,pal:txt?txt.split(' ').length:0})};
   pags.forEach(o=>add(o,'p'));posts.forEach(o=>add(o,'a'));
-  an.pags=docs.filter(x=>x.tipo==='p').map(x=>({id:x.id,t:x.t.slice(0,120),link:x.link,pai:x.parent,pal:x.pal,vazia:x.pal<8&&!x.d.querySelector('img,iframe,table')}));
+  /* parágrafos repetidos noutras publicações (a 1.ª ocorrência fica com eles) */
+  const vistos=new Map(),repW=new Map();docs.forEach(x=>x.d.querySelectorAll('p').forEach(p=>{const s=normT(p.textContent);if(s.length<90)return;const k=s.slice(0,160);const o=vistos.get(k);
+    if(o&&o.t!==x.t){if(!o.rep.includes(x.t))o.rep.push(x.t);repW.set(x,(repW.get(x)||0)+s.split(' ').length)}else if(!o)vistos.set(k,{t:x.t,rep:[],s:p.textContent.trim().slice(0,90)})}));
+  /* cada documento: modelo, inglês dominante, página repetida, palavras próprias */
+  {const txts=new Map();docs.forEach(x=>{x.mod='';RV_PLACE.some(re=>{const m=re.exec(x.txt+' '+x.t);if(m)x.mod=m[0].slice(0,60);return !!m});
+     const w=normT(x.txt).split(' ');x.en=false;if(w.length>=40){let en=0,pt=0;w.forEach(z=>{if(RV_EN.has(z))en++;if(RV_PT.has(z))pt++});x.en=en>pt*1.2}
+     const k=normT(x.txt);x.dup=false;if(k.length>=40){const o=txts.get(k);if(o&&o.tipo===x.tipo)x.dup=true;else if(!o)txts.set(k,x)}
+     x.proprias=Math.max(0,x.pal-(repW.get(x)||0))})}
+  an.pags=docs.filter(x=>x.tipo==='p').map(x=>{const vazia=x.pal<8&&!x.d.querySelector('img,iframe,table');const conta=!vazia&&x.proprias>=40&&!x.mod&&!x.en&&!x.dup;
+    const o={id:x.id,t:x.t.slice(0,120),link:x.link,pai:x.parent,pal:x.pal,vazia,conta};if(!vazia&&x.proprias<40)o.curta=true;if(x.mod)o.mod=true;if(x.en)o.en=true;if(x.dup)o.dup=true;return o});
   /* blocos */
   const onde=(sel,f)=>docs.filter(x=>{const L=[...x.d.querySelectorAll(sel)];return f?L.some(f):L.length>0});
-  const r=(e,nota,L)=>({e,nota,onde:(L||[]).slice(0,6).map(x=>({t:x.t.slice(0,80),u:x.link}))});
+  const r=(e,nota,L,x)=>Object.assign({e,nota,onde:(L||[]).slice(0,6).map(x=>({t:x.t.slice(0,80),u:x.link}))},x||{});
   const D=an.det;
-  {const ok=onde('.wp-block-cover',c=>c.querySelector('img,video')||/background-image/.test(c.getAttribute('style')||'')||[...c.querySelectorAll('[style]')].some(z=>/background-image/.test(z.getAttribute('style'))));
-   const qq=onde('.wp-block-cover');const tit=onde('.wp-block-cover',c=>c.textContent.trim().length>2);
-   D.cover=ok.length&&tit.length?r('ok','Capa com imagem de fundo e texto.',ok):qq.length?r('parcial',ok.length?'Capa sem título/texto por cima.':'Capa sem imagem de fundo.',qq):r('falta','Não foi encontrado nenhum bloco Capa.')}
-  {const L=docs.filter(x=>[...x.d.querySelectorAll('p')].some(p=>p.textContent.trim().length>=120));const fmt=L.filter(x=>x.d.querySelector('p strong,p em,p a,p mark'));
-   D.paragrafo=fmt.length?r('ok','Parágrafos desenvolvidos e formatados.',fmt):L.length?r('parcial','Há parágrafos, mas sem formatação (negrito, itálico, ligações).',L):r('falta','Não há parágrafos com texto desenvolvido.')}
-  {const cap=onde('figure.wp-block-image',f=>f.querySelector('figcaption')&&f.querySelector('figcaption').textContent.trim());const im=onde('figure.wp-block-image');
-   const al=onde('figure.wp-block-image',f=>/align(center|left|right|wide|full)/.test(f.className));
-   D.imagem=cap.length?r('ok','Imagem com legenda'+(al.length?' e alinhamento definido.':'.'),cap):im.length?r('parcial','Há imagens, mas nenhuma tem legenda.',im):r('falta','Não há blocos de imagem.')}
+  {const CV='.wp-block-cover,.wp-block-cover-image';const bg=c=>c.querySelector('img,video')||/background-image/.test(c.getAttribute('style')||'')||[...c.querySelectorAll('[style]')].some(z=>/background-image/.test(z.getAttribute('style')));
+   const tit=c=>c.querySelector('h1,h2,h3,h4,h5,h6')||[...c.querySelectorAll('p')].some(p=>p.textContent.trim().length>2);
+   const ok=onde(CV,c=>bg(c)&&tit(c)),sb=onde(CV,bg),qq=onde(CV);
+   D.cover=ok.length?r('ok','Capa com imagem de fundo e título no mesmo bloco.',ok):qq.length?r('parcial',sb.length?'Capa com imagem de fundo, mas sem título por cima (no mesmo bloco).':'Capa sem imagem de fundo.',qq,{q:sb.length?.6:.4}):r('falta','Não foi encontrado nenhum bloco Capa.')}
+  {const FORA='blockquote,.wp-block-quote,.wp-block-pullquote,figcaption,.wp-block-cover,.wp-block-cover-image,table,li,.wp-block-buttons,nav';
+   const pri=x=>[...x.d.querySelectorAll('p')].find(p=>!p.closest(FORA)&&p.textContent.trim());
+   const fmtP=p=>p.querySelector('strong,b,em,i,a,mark')||/has-drop-cap|has-[a-z-]*font-size|has-text-align|has-text-color|has-background/.test(p.className);
+   const I=docs.filter(x=>{const p=pri(x);return p&&p.textContent.trim().length>=120});const fmt=I.filter(x=>fmtP(pri(x)));
+   const L=docs.filter(x=>[...x.d.querySelectorAll('p')].some(p=>!p.closest(FORA)&&p.textContent.trim().length>=120));
+   D.paragrafo=fmt.length?r('ok','Parágrafo introdutório desenvolvido e formatado.',fmt):I.length?r('parcial','Há parágrafo introdutório, mas sem formatação (negrito, itálico, ligações).',I,{q:.75}):L.length?r('parcial','Há parágrafos desenvolvidos, mas nenhum abre a página.',L,{q:.5}):r('falta','Não há parágrafos com texto desenvolvido.')}
+  {const ims=x=>[...x.d.querySelectorAll('figure.wp-block-image,div.wp-block-image>figure')].filter(f=>!f.closest('.wp-block-gallery,.blocks-gallery-grid')&&f.querySelector('img'));
+   const leg=f=>{const c=f.querySelector('figcaption');return c&&c.textContent.trim()};const ali=f=>/\balign(center|left|right|wide|full)\b/.test(f.className+' '+((f.parentElement&&f.parentElement.className)||''));
+   const ok=docs.filter(x=>ims(x).some(f=>leg(f)&&ali(f))),cap=docs.filter(x=>ims(x).some(leg)),im=docs.filter(x=>ims(x).length);
+   D.imagem=ok.length?r('ok','Imagem com legenda e alinhamento definido.',ok):cap.length?r('parcial','Imagem com legenda, mas sem alinhamento definido.',cap,{q:.75}):im.length?r('parcial','Há imagens, mas nenhuma tem legenda.',im,{q:.5}):r('falta','Não há blocos de imagem (fora de galerias).')}
   {const L=onde('.wp-block-quote,.wp-block-pullquote');const c=onde('.wp-block-quote cite,.wp-block-pullquote cite');D.citacao=L.length?r('ok','Citação'+(c.length?' com autor/fonte.':' (sem autor/fonte indicado).'),L):r('falta','Não há blocos de citação.')}
   {const L=onde('.wp-block-columns',c=>c.querySelectorAll(':scope>.wp-block-column').length>=2&&[...c.querySelectorAll(':scope>.wp-block-column')].every(z=>z.textContent.trim()||z.querySelector('img,iframe')));const q=onde('.wp-block-columns');
    D.colunas=L.length?r('ok','Conteúdo em colunas.',L):q.length?r('parcial','Colunas com uma coluna vazia.',q):r('falta','Não há blocos de colunas.')}
   {const L=onde('.wp-block-gallery',g=>g.querySelectorAll('img').length>=3);const q=onde('.wp-block-gallery');D.galeria=L.length?r('ok','Galeria com várias imagens.',L):q.length?r('parcial','Galeria com menos de três imagens.',q):r('falta','Não há blocos de galeria.')}
-  {const L=docs.filter(x=>x.d.querySelector('h2,h3,h4')&&x.d.querySelector('ul li,ol li'));D.lista=L.length?r('ok','Títulos e listas na mesma página.',L):docs.some(x=>x.d.querySelector('ul,ol'))?r('parcial','Há listas, mas sem título a introduzi-las.',onde('ul,ol')):r('falta','Não há listas.')}
-  {const L=onde('.wp-block-embed.is-type-video,.wp-block-embed-youtube,.wp-block-embed-vimeo,.wp-block-video,iframe[src*="youtu"],iframe[src*="vimeo"],video');
+  {const EX='nav,.wp-block-navigation,.wp-block-gallery,.wp-block-social-links,.wp-block-page-list,.wp-block-latest-posts,.wp-block-categories,.wp-block-archives,.wp-block-rss';
+   const lst=n=>n&&/^(UL|OL)$/.test(n.tagName)&&n.querySelector('li')&&!n.closest(EX);
+   const okL=x=>[...x.d.querySelectorAll('h2,h3,h4,h5,h6')].some(h=>{if(h.closest(EX))return false;let n=h.nextElementSibling;for(let k=0;n&&k<3;k++,n=n.nextElementSibling){if(lst(n))return true;if(n.tagName!=='P')return false}return false});
+   const L=docs.filter(okL),Q=docs.filter(x=>[...x.d.querySelectorAll('ul,ol')].some(lst));
+   D.lista=L.length?r('ok','Título seguido de lista.',L):Q.length?r('parcial','Há listas, mas sem título a introduzi-las.',Q):r('falta','Não há listas.')}
+  {const CV='.wp-block-cover,.wp-block-cover-image';const L=onde('.wp-block-embed iframe,iframe[src*="youtu"],iframe[src*="vimeo"]',f=>!f.closest(CV));
+   const up=onde('.wp-block-video,video',f=>!f.closest(CV));const sem=onde('.wp-block-embed',f=>!f.querySelector('iframe')&&!f.closest(CV));
    const lig=docs.filter(x=>/https?:\/\/(www\.)?(youtube\.com|youtu\.be|vimeo\.com)\//.test(x.txt)||x.d.querySelector('a[href*="youtu"],a[href*="vimeo"]'));
-   D.video=L.length?r('ok','Vídeo incorporado.',L):lig.length?r('parcial','O vídeo está só como ligação/endereço (usar o bloco Incorporar).',lig):r('falta','Não há vídeos.')}
+   D.video=L.length?r('ok','Vídeo externo incorporado.',L):up.length?r('parcial','Vídeo carregado no próprio site: o teste pede um vídeo externo incorporado (bloco Incorporar).',up,{q:.5}):sem.length?r('parcial','Bloco Incorporar sem vídeo visível (endereço não reconhecido ou privado).',sem,{q:.5}):lig.length?r('parcial','O vídeo está só como ligação/endereço (usar o bloco Incorporar).',lig,{q:.25}):r('falta','Não há vídeos.')}
   {const L=onde('.wp-block-group',g=>/has-background|has-border|is-style-|has-.*-border-color/.test(g.className)||/background|border/.test(g.getAttribute('style')||''));const q=onde('.wp-block-group');
    D.grupo=L.length?r('ok','Grupo com realce visual (fundo ou contorno).',L):q.length?r('parcial','Há grupos, mas sem realce visual (fundo/contorno).',q):r('falta','Não há blocos de grupo.')}
-  {const L=onde('.wp-block-table table,table',t=>t.querySelectorAll('tr').length>=2);D.tabela=L.length?r('ok','Tabela com dados.',L):r('falta','Não há tabelas.')}
+  {const L=onde('table',t=>!t.closest('.wp-block-calendar')&&!t.classList.contains('wp-calendar-table')&&[...t.querySelectorAll('tr')].filter(tr=>[...tr.children].filter(c=>c.textContent.trim()).length>=2).length>=2);
+   const q=onde('table',t=>!t.closest('.wp-block-calendar')&&!t.classList.contains('wp-calendar-table'));
+   D.tabela=L.length?r('ok','Tabela com dados.',L):q.length?r('parcial','Há uma tabela, mas sem dados suficientes (pelo menos 2 linhas × 2 colunas com texto).',q):r('falta','Não há tabelas.')}
   {const L=onde('.wp-block-separator,.wp-block-spacer,hr');D.separador=L.length?r('ok','Separador / espaçador presente.',L):r('falta','Não há separadores nem espaçadores.')}
   {const B=onde('.wp-block-button');const ok=onde('.wp-block-button a',a=>{const h=a.getAttribute('href')||'';return h&&h!=='#'&&!/^javascript:/i.test(h)});
    D.botao=ok.length?r('ok','Botão com ligação.',ok):B.length?r('parcial','Botão sem ligação (ou com #).',B):r('falta','Não há botões.')}
-  {const RE=/fonte|fontes|créditos|creditos|referências|bibliografia|retirado de|adaptado de|imagens?:|source/i;
-   const fim=docs.filter(x=>{const L=[...x.d.body.firstChild.children].slice(-3);return L.some(z=>RE.test(z.textContent))});const alg=docs.filter(x=>RE.test(x.txt));
-   D.fontes=fim.length?r('ok','Fontes/créditos no fim da página.',fim):alg.length?r('parcial','Há referências a fontes, mas não num rodapé no fim da página.',alg):r('falta','Não há indicação de fontes ou créditos.')}
+  {const NAO=/fontes? (de|da|do|das|dos) (energia|rendimento|calor|luz|agua|vida|alimento|alimentacao|receita|proteina|vitamina|inspiracao|rendimentos)/;
+   const INI=/^(fontes?|creditos|referencias( bibliograficas)?|bibliografia|webgrafia|sitografia)\b/,INI2=/^((imagens?|fotografias?|fotos?|videos?|texto|textos)\s*[:\-–—]|(retirado|adaptado|baseado) (de|em)\b)/,ALG=/\b(fontes?|creditos|referencias|bibliografia|webgrafia)\b/;
+   const bloco=z=>{const s=normT(z.textContent).replace(/^[\s*•·\-–—]+/,'');if(!s||NAO.test(s))return false;return INI.test(s)||INI2.test(s)||(ALG.test(s)&&(!!z.querySelector('a[href]')||/©/.test(z.textContent)))};
+   const blocos=x=>[...x.d.querySelectorAll('p,li,small,figcaption,cite,h2,h3,h4,h5,h6')].filter(z=>!z.querySelector('p,li')&&bloco(z));
+   const fim=docs.filter(x=>{const T=[...x.d.body.firstChild.children].slice(-3);return blocos(x).some(z=>T.some(t=>t===z||t.contains(z)))});const alg=docs.filter(x=>blocos(x).length);
+   D.fontes=fim.length?r('ok','Fontes/créditos no fim da página.',fim):alg.length?r('parcial','Há referências a fontes, mas não num rodapé no fim da página.',alg):r('falta','Não há indicação de fontes ou créditos no conteúdo das páginas.')}
   /* site */
-  {const re=new RegExp('^'+(E.padrao||'.*')+'$','i');D.url=re.test(host)?r('ok','Endereço no formato pedido: '+host):r('falta','Endereço fora do formato pedido: '+(host||'—'))}
-  D.online=root?r('ok','O site abre sem erros.'):r('falta','O site não respondeu.');
-  {const m=String((extra&&extra.msg)||'');D.idioma=!m?r('manual','Confirmar nas capturas do painel.'):/rota|pedido|encontrad|método/i.test(m)?r('ok','Mensagens do site em português.'):r('falta','Mensagens do site noutra língua: «'+m.slice(0,80)+'».')}
-  {const def=/^(o meu (site|blog)|my (wordpress )?(website|blog|site)|wordpress|site)$/i;D.titulo=!an.nome?r('falta','Sem título.'):def.test(an.nome.trim())?r('parcial','Título por omissão: «'+an.nome+'».'):r('ok','Título: «'+an.nome+'».')}
-  {const def=/just another|só mais um|apenas mais um/i;D.descricao=!an.desc?r('falta','Sem descrição.'):def.test(an.desc)?r('parcial','Descrição por omissão.'):r('ok','Descrição: «'+an.desc+'».')}
-  {const P=an.pags;const ch=P.filter(p=>!p.vazia).length;const min=+E.minPag||15;
-   D.paginas={e:ch>=min?'ok':P.length>=min?'parcial':'falta',nota:`${P.length} páginas, ${ch} com conteúdo (mínimo ${min}).`+(P.length-ch?' Vazias: '+P.filter(p=>p.vazia).map(p=>p.t).join(', ')+'.':''),onde:[],q:Math.min(1,ch/min)}}
-  {const T=(E.temas||[]).map(t=>{const kw=normT(t.kw).split(' ').filter(w=>w.length>3);const tx=' '+normT(docs.map(x=>x.t+' '+x.txt).join(' '))+' ';let h=0;const vis=[];kw.forEach(w=>{const n=tx.split(' '+w).length-1;if(n){h+=n;vis.push(w)}});return {n:t.n,h,vis:vis.slice(0,10)}}).sort((a,b)=>b.h-a.h);
-   const tot=docs.reduce((s,x)=>s+x.pal,0)||1;const b=T[0];an.tema={best:b?b.n:'',h:b?b.h:0,dens:b?Math.round(b.h/tot*1000)/10:0,todos:T};
-   D.tema=!b?r('manual','Sem temas no enunciado.'):b.h>=25||an.tema.dens>=1?r('ok',`Mais próximo de «${b.n}» (${b.h} palavras-chave).`):b.h>=8?r('parcial',`Pouco ligado aos temas: «${b.n}» com só ${b.h} palavras-chave.`):r('falta',`Conteúdo fora dos temas propostos (melhor: «${b?b.n:'—'}», ${b?b.h:0} palavras-chave).`)}
-  {let salto=0,h1m=0,falsos=0;const pp=docs.filter(x=>x.tipo==='p'&&x.pal>30);pp.forEach(x=>{const H=[...x.d.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(h=>+h.tagName[1]);let ant=1;H.forEach(n=>{if(n>ant+1)salto++;ant=n});if(H.filter(n=>n===1).length>1)h1m++;
-     falsos+=[...x.d.querySelectorAll('p')].filter(p=>{const s=p.querySelector('strong');return s&&s.textContent.trim()===p.textContent.trim()&&p.textContent.trim().length<70}).length});
-   const com=pp.filter(x=>x.d.querySelector('h2,h3,h4')).length;const q=pp.length?com/pp.length:0;
-   D.titulos={e:q>=.8&&!salto&&falsos<4?'ok':q>=.4?'parcial':'falta',nota:`${com} de ${pp.length} páginas com títulos`+(salto?`; ${salto} saltos de nível (ex.: H2 → H4)`:'')+(h1m?`; ${h1m} páginas com vários H1`:'')+(falsos?`; ${falsos} «títulos» feitos com negrito em vez do bloco Título`:'')+'.',onde:[]}}
-  D.responsivo=r('manual','Ver as capturas em computador, tablet e telemóvel.');
-  {const nav=extra&&extra.nav;const filhos=an.pags.filter(p=>p.pai).length;D.menu=nav===true?r('ok','Menu com submenus encontrado.'):filhos?r('parcial',filhos+' páginas filhas (confirmar o menu nas capturas).'):r('manual','Confirmar o menu com submenus nas capturas.')}
-  D.temawp=extra&&extra.tema?r('ok','Tema: '+extra.tema):r('manual','Confirmar o tema e a personalização nas capturas.');
-  {const pl=an.ns.filter(n=>!RV_CORE.includes(n)).map(n=>n.split('/')[0]);const blocos=new Set();docs.forEach(x=>x.d.querySelectorAll('[class*="wp-block-"]').forEach(e=>e.className.split(/\s+/).forEach(c=>{const m=/^wp-block-([a-z0-9]+)-/.exec(c);if(m&&!['cover','image','group','gallery','columns','column','button','buttons','media','post','query','site','navigation','embed','social','latest','page','table','list','quote','pullquote','file','audio','video','search','separator','spacer','heading','paragraph','code','preformatted','verse','details','text','term','comment','comments','avatar','read','template','tag','categories','archives','calendar','rss','loginout','home','footnotes','more','nextpage','html','shortcode','freeform','missing','legacy','block','pattern'].includes(m[1]))blocos.add(m[1])})));
+  /* tema (A1): palavras distintas do nome (peso 3), descrição e palavras-chave (peso 1); conteúdos (ct) cobertos pelos títulos de uma página */
+  const TM=rvTemas(E);const ligTema=s=>{const R=rvRads(s);return TM.some(t=>rvTemaPont(t,R).s>0)};
+  {const P=docs.filter(x=>x.tipo==='p'&&!x.mod&&!x.en&&!x.dup&&x.pal>=8);const tot=docs.reduce((s,x)=>s+x.pal,0)||1;
+   const R=rvRads(an.nome+' '+an.desc+' '+docs.filter(x=>!x.mod&&!x.en).map(x=>x.t+' '+x.txt).join(' '));
+   const T=TM.map((t,i)=>{const p=rvTemaPont(t,R);return {i,n:t.n,h:p.s,vis:p.vis.slice(0,12)}}).sort((a,b)=>b.h-a.h);const b=T[0];
+   let cob=[],noT=0,fora=0,lim=0,q=0;
+   if(b){const t=TM[b.i];P.forEach(x=>{x.RT=x.RT||rvRads(x.t+' '+x.hs)});
+     t.ct.forEach((w,i)=>{if(w.length&&P.some(x=>w.filter(z=>x.RT.has(z)).length>=Math.ceil(w.length/2)))cob.push(i)});
+     P.forEach(x=>{if(rvTemaPont(t,rvRads(x.t+' '+x.txt)).s>=2)noT++;else fora++});
+     lim=Math.max(4,Math.min(18,Math.round(t.max*.45)));const fh=Math.min(1,b.h/lim);q=t.ct.length?.6*fh+.4*cob.length/t.ct.length:fh;q=Math.round(q*100)/100}
+   an.tema={best:b?b.n:'',h:b?b.h:0,dens:b&&docs.length?Math.round(b.h/tot*1000)/10:0,todos:T.map(x=>({n:x.n,h:x.h,vis:x.vis})),cob,pagsNoTema:noT,pagsFora:fora};
+   const nct=b?TM[b.i].ct.length:0;const cTxt=nct?`; ${cob.length} de ${nct} conteúdos propostos tratados`:'';const pTxt=P.length?`; ${noT} de ${P.length} páginas no tema`:'';
+   D.tema=!b?r('manual','Sem temas no enunciado.'):!P.length?r('falta','Sem páginas com conteúdo para avaliar o tema.',[],{q:0}):b.h>=lim&&(!nct||cob.length>=nct/2)&&noT>=fora?r('ok',`Dentro do tema «${b.n}» (${b.h} pontos de palavras do tema${cTxt}${pTxt}).`,[],{q:1}):b.h>=lim*.4?r('parcial',`Pouco ligado ao tema «${b.n}» (${b.h} de ${lim} pontos${cTxt}${pTxt}).`,[],{q:Math.max(.1,Math.min(.9,q))}):r('falta',`Conteúdo fora dos temas propostos (melhor: «${b.n}», ${b.h} pontos).`,[],{q:0})}
+  {const re=new RegExp('^'+(E.padrao||'.*')+'$','i');
+   if(!re.test(host))D.url=r('falta','Endereço fora do formato pedido: '+(host||'—'));
+   else{const lab=host.split('.')[0];const m=/^\D*?(\d{1,3})([a-z0-9-]*)$/.exec(lab);const prob=[];
+     if(m&&extra.num!=null&&String(extra.num).trim()&&+m[1]!==+String(extra.num).replace(/\D/g,''))prob.push(`o número (${m[1]}) não é o do aluno (${String(extra.num).replace(/\D/g,'').padStart(2,'0')})`);
+     if(m&&extra.aluno){const nm=normT(extra.aluno).replace(/[^a-z ]/g,' ').split(' ').filter(w=>w.length>=3);const s=m[2].replace(/[^a-z]/g,'');const junto=nm.join('');
+       if(nm.length&&!(s&&(nm.some(w=>s.includes(w))||(s.length>=3&&junto.includes(s)))))prob.push('o nome no endereço não corresponde ao aluno')}
+     D.url=prob.length?r('parcial','Endereço no formato pedido, mas '+prob.join(' e ')+': '+host,[],{q:.5}):r('ok','Endereço no formato pedido: '+host)}}
+  D.online=rootOk?r('ok','O site abre sem erros.'):root&&typeof root==='object'?r('manual',Object.keys(root).length?'A resposta não parece de um site WordPress (sem rotas): confirmar se o site abre.':'Dados colados vazios: confirmar se o site abre.'):r('falta','O site não respondeu.');
+  {const m=String(extra.msg||'');const PT=/nenhuma rota|nao foi encontrad|corresponde ao url|metodo do pedido|metodo de requisicao/,ES=/ningun[ao]? ruta|no se ha encontrado|solicitud|coincida|coincide con/;
+   let pt=0,out=0;const sin=[];const nm=normT(m);
+   if(m){if(PT.test(nm)&&!ES.test(nm)){pt++;sin.push('mensagens do site')}else out++}
+   const tp=Array.isArray(extra.tipos)?extra.tipos.map(String):[],tx=Array.isArray(extra.tax)?extra.tax.map(String):[];
+   if(tp.length){if(tp.includes('Entradas')||tp.includes('Pages')||tp.includes('Posts')&&!tp.includes('Páginas'))out++;else if(tp.includes('Artigos')||tp.includes('Páginas')){pt++;sin.push('tipos de conteúdo')}}
+   if(tx.length){if(tx.includes('Categorías')||tx.includes('Categories'))out++;else if(tx.includes('Categorias')){pt++;sin.push('categorias')}}
+   an.ling={pt,out};
+   D.idioma=pt&&!out?r('ok','Site em português ('+sin.join(', ')+').',[],{sinais:pt}):out&&!pt?r('falta','Site noutra língua'+(m?': «'+m.slice(0,80)+'»':'')+'.',[],{sinais:0}):pt&&out?r('parcial','Indícios misturados de português e de outra língua: confirmar o idioma do painel.',[],{sinais:pt,q:.5}):r('manual','Confirmar nas capturas do painel.',[],{sinais:0})}
+  {const def=/^(o meu (site|blog)|my (wordpress )?(website|blog|site)|wordpress|site|meu site|my blog)$/i,nm=an.nome.trim(),lab=host.split('.')[0];
+   const soEnd=/^testea/i.test(nm)||normT(nm).replace(/[^a-z0-9]/g,'')===lab.replace(/[^a-z0-9]/g,'')||normT(nm)===normT(host);
+   D.titulo=!nm?r('falta','Sem título.'):def.test(nm)||soEnd?r('parcial',(soEnd?'O título é só o endereço do site':'Título por omissão')+': «'+nm+'».',[],{q:.25}):an.desc&&normT(nm)===normT(an.desc)?r('parcial','Título igual à descrição: «'+nm+'».',[],{q:.5}):TM.length&&!ligTema(nm)?r('parcial','Título sem ligação ao tema: «'+nm+'».',[],{q:.5}):r('ok','Título: «'+nm+'».')}
+  {const def=/just another|só mais um|apenas mais um|mais um site|um novo site|another wordpress/i,ds=an.desc.trim();
+   D.descricao=!ds?r('falta','Sem descrição.'):def.test(ds)?r('parcial','Descrição por omissão.',[],{q:.25}):an.nome&&normT(ds)===normT(an.nome)?r('parcial','Descrição igual ao título.',[],{q:.5}):TM.length&&!ligTema(ds)?r('parcial','Descrição sem ligação ao tema: «'+ds+'».',[],{q:.5}):r('ok','Descrição: «'+ds+'».')}
+  {const P=an.pags;const ch=P.filter(p=>p.conta).length;const min=+E.minPag||15;const nc=P.filter(p=>!p.conta);
+   const why=p=>p.vazia?'vazia':p.mod?'texto de modelo':p.dup?'repetida':p.en?'em inglês':'pouco texto';
+   D.paginas={e:ch>=min?'ok':ch?'parcial':'falta',nota:`${P.length} páginas, ${ch} contam (mínimo ${min}, com 40 palavras ou mais de texto próprio).`+(nc.length?' Não contam: '+nc.slice(0,8).map(p=>'«'+p.t.slice(0,40)+'» ('+why(p)+')').join(', ')+(nc.length>8?'…':'')+'.':''),onde:[],q:Math.round(Math.min(1,ch/min)*100)/100}}
+  {let salto=0,h1p=0,falsos=0,longos=0,blocos=0;const pp=docs.filter(x=>x.tipo==='p'&&x.pal>30&&!x.mod);pp.forEach(x=>{const H=[...x.d.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(h=>+h.tagName[1]);let ant=1;H.forEach(n=>{if(n>ant+1)salto++;ant=n});if(H.includes(1))h1p++;
+     falsos+=[...x.d.querySelectorAll('p')].filter(p=>{const s=p.querySelector('strong');return s&&s.textContent.trim()===p.textContent.trim()&&p.textContent.trim().length<70}).length;
+     let run=0,lp=false,lb=false;x.d.querySelectorAll('h1,h2,h3,h4,h5,h6,p,li').forEach(e=>{if(/^H\d$/.test(e.tagName)){run=0;return}if(e.tagName==='P'&&e.closest('li'))return;const w=(e.textContent.match(/\S+/g)||[]).length;if(e.tagName==='P'&&w>150)lp=true;run+=w;if(run>300)lb=true});
+     if(lp)longos++;if(lb)blocos++});
+   const com=pp.filter(x=>x.d.querySelector('h2,h3,h4')).length;const base=pp.length?com/pp.length:0;const np=(salto>0)+(h1p>0)+(falsos>=4)+(longos>0)+(blocos>0);const q=Math.max(0,Math.round((base-.1*np)*100)/100);
+   const et=base>=.8&&!np?'ok':base>=.4?'parcial':'falta';D.titulos={e:et,nota:`${com} de ${pp.length} páginas com títulos`+(salto?`; ${salto} saltos de nível (ex.: H2 → H4)`:'')+(h1p?`; ${h1p} páginas com Título H1 no conteúdo (o H1 é o título da página)`:'')+(falsos?`; ${falsos} «títulos» feitos com negrito em vez do bloco Título`:'')+(longos?`; ${longos} páginas com parágrafos muito longos (mais de 150 palavras)`:'')+(blocos?`; ${blocos} páginas com mais de 300 palavras seguidas sem título`:'')+'.',onde:[]};if(et==='parcial')D.titulos.q=Math.max(.1,q)}
+  {const fx=[],pg=new Set();docs.forEach(x=>{const add=t=>{fx.push(x.t.slice(0,40)+': '+t);pg.add(x)};
+     if(x.d.querySelector('.wp-block-columns.is-not-stacked-on-mobile'))add('colunas que não empilham no telemóvel');
+     if([...x.d.querySelectorAll('iframe[width]')].some(f=>+f.getAttribute('width')>=480&&!f.closest('.wp-block-embed__wrapper,.wp-has-aspect-ratio,.wp-embed-responsive')))add('incorporação com largura fixa');
+     if([...x.d.querySelectorAll('[style*="width"]')].some(e=>{const m=/(?:^|;)\s*(?:min-)?width\s*:\s*(\d+)px/i.exec(e.getAttribute('style')||'');return m&&+m[1]>=600}))add('elemento com largura fixa em píxeis')});
+   D.responsivo=r('manual','Ver as capturas em computador, tablet e telemóvel.'+(fx.length?' Atenção: '+fx.slice(0,4).join('; ')+'.':''),[...pg],{sinais:fx.length})}
+  {const nav=extra.nav,filhos=an.pags.filter(p=>p.pai).length;const sub=nav===true||extra.homeSub===true;
+   D.menu=sub?r('ok','Menu com submenus encontrado.',[],{sinais:(nav===true?1:0)+(extra.homeSub===true?1:0)+(filhos?1:0)}):extra.pageList===true&&filhos?r('ok','Menu com a lista de páginas e '+filhos+' páginas filhas (submenus).',[],{sinais:2}):filhos?r('parcial',filhos+' páginas filhas (confirmar o menu nas capturas).',[],{sinais:1}):r('manual','Confirmar o menu com submenus nas capturas.',[],{sinais:0})}
+  {const tn=String(extra.tema||extra.temaSlug||'').slice(0,80);const pers=!!(root&&((+root.site_logo||0)>0||(+root.site_icon||0)>0));const omis=/^twenty|^twenty ?twenty/i.test(normT(tn).replace(/\s+/g,''));
+   const pTxt=pers?' com logótipo/ícone próprios':'';D.temawp=tn?(omis?r('parcial','Tema por omissão: '+tn+pTxt+'.',[],{q:pers?.75:.5,sinais:1+pers}):pers?r('ok','Tema: '+tn+pTxt+'.',[],{sinais:2}):r('parcial','Tema: '+tn+'; personalização (logótipo/ícone) não visível de fora.',[],{q:.75,sinais:1})):pers?r('parcial','Logótipo/ícone personalizados; confirmar o tema nas capturas.',[],{q:.75,sinais:1}):r('manual','Confirmar o tema e a personalização nas capturas.',[],{sinais:0})}
+  {const pl=an.ns.filter(n=>!RV_CORE.includes(n)).map(rvFam).filter(f=>f&&f!=='wp');const blocos=new Set(),simples=new Set();const cl=[];docs.forEach(x=>x.d.querySelectorAll('[class*="wp-block-"]').forEach(e=>String(e.className).split(/\s+/).forEach(c=>{const m=/^wp-block-([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(c);if(m){cl.push(m[1]);if(!m[1].includes('-'))simples.add(m[1])}})));
+   const core=b=>RV_CORE_BL.has(b)||[...RV_CORE_BL].some(c=>b.startsWith(c+'-'));cl.forEach(b=>{if(core(b)||!b.includes('-'))return;const ns=b.split('-')[0];if(simples.has(ns)||RV_CORE_BL.has(ns))return;blocos.add(rvFam(ns))});
    if(docs.some(x=>x.d.querySelector('.wpcf7,form.wpcf7-form')))blocos.add('contact-form-7');an.plugins=[...new Set([...pl,...blocos])].slice(0,30);
-   const n=an.plugins.length;D.plugins=n>=3?r('ok',n+' extensões detetadas: '+an.plugins.join(', ')+'.'):n?r('parcial','Só '+n+' extensão(ões) detetada(s): '+an.plugins.join(', ')+' (outras podem não ser visíveis de fora).'):r('manual','Nenhuma extensão visível de fora: confirmar no painel.')}
+   const n=an.plugins.length;D.plugins=n>=3?r('ok',n+' extensões detetadas: '+an.plugins.join(', ')+'.'):n?r('parcial','Só '+n+' extensão(ões) detetada(s): '+an.plugins.join(', ')+' (outras podem não ser visíveis de fora).',[],{q:Math.round(n/3*100)/100}):r('manual','Nenhuma extensão visível de fora: confirmar no painel.')}
   /* acessibilidade */
   {let semAlt=0,imgs=0,gen=0,cont=[];docs.forEach(x=>{x.d.querySelectorAll('img').forEach(i=>{imgs++;if(!(i.getAttribute('alt')||'').trim())semAlt++});x.d.querySelectorAll('a').forEach(a=>{if(/^(clique aqui|aqui|ver mais|saber mais|ler mais|link|click here|here|read more)$/i.test(a.textContent.trim()))gen++});
-     x.d.querySelectorAll('[style*="color"]').forEach(e=>{const st=e.getAttribute('style')||'';const c=/(?:^|;)\s*color\s*:\s*(#[0-9a-f]{3,6})/i.exec(st),b=/background(?:-color)?\s*:\s*(#[0-9a-f]{3,6})/i.exec(st);if(c&&b){const k=rvContraste(c[1],b[1]);if(k<4.5)cont.push(x.t+': '+k.toFixed(1)+':1')}})});
+     x.d.querySelectorAll('[style*="color"]').forEach(e=>{const st=e.getAttribute('style')||'';const CR='(#[0-9a-f]{8}|#[0-9a-f]{6}|#[0-9a-f]{3,4}|rgba?\\([^)]*\\))';const c=new RegExp('(?:^|;)\\s*color\\s*:\\s*'+CR,'i').exec(st),b=new RegExp('background(?:-color)?\\s*:\\s*'+CR,'i').exec(st);if(c&&b){const k=rvContraste(c[1],b[1]);if(k&&k<4.5)cont.push(x.t+': '+k.toFixed(1)+':1')}})});
    if(imgs)an.a11y.push({e:semAlt/imgs>.3?'falta':semAlt?'parcial':'ok',t:`Texto alternativo: ${imgs-semAlt} de ${imgs} imagens descritas.`});
    const tt=D.titulos.nota;an.a11y.push({e:D.titulos.e,t:'Títulos: '+tt});if(gen)an.a11y.push({e:'parcial',t:gen+' ligações com texto vago («clique aqui», «ler mais»).'});
    if(cont.length)an.a11y.push({e:'falta',t:'Contraste insuficiente (abaixo de 4,5:1): '+cont.slice(0,5).join('; ')});else an.a11y.push({e:'ok',t:'Sem combinações de cores com pouco contraste nos blocos com cor definida.'})}
   /* ligações (só a lista; a verificação é feita depois) */
-  {const L=new Map();docs.forEach(x=>x.d.querySelectorAll('a[href]').forEach(a=>{const h=a.getAttribute('href');if(!h||/^(#|mailto:|tel:|javascript:)/i.test(h))return;let u;try{u=new URL(h,base+'/').href}catch(_){return}
-     if(!L.has(u))L.set(u,{u,txt:a.textContent.trim().slice(0,60),em:x.t.slice(0,60),bt:!!a.closest('.wp-block-button')})}));an._links=[...L.values()].slice(0,150)}
-  /* conteúdo de modelo, inglês, repetido */
-  {docs.forEach(x=>{RV_PLACE.forEach(re=>{const m=re.exec(x.txt+' '+x.t);if(m)an.plac.push({t:x.t.slice(0,60),u:x.link,m:m[0].slice(0,60)})});
-     const w=normT(x.txt).split(' ');if(w.length>60){let en=0,pt=0;w.forEach(z=>{if(RV_EN.has(z))en++;if(RV_PT.has(z))pt++});if(en>pt*1.2)an.plac.push({t:x.t.slice(0,60),u:x.link,m:'Texto em inglês'})}});
-   const vistos=new Map();docs.forEach(x=>x.d.querySelectorAll('p').forEach(p=>{const s=normT(p.textContent);if(s.length<90)return;const k=s.slice(0,160);const o=vistos.get(k);if(o&&o.t!==x.t){if(!o.rep.includes(x.t))o.rep.push(x.t)}else if(!o)vistos.set(k,{t:x.t,rep:[],s:p.textContent.trim().slice(0,90)})}));
+  {const L=new Map();docs.forEach(x=>x.d.querySelectorAll('a[href]').forEach(a=>{const h=(a.getAttribute('href')||'').trim();if(!h||h==='#'||/^(mailto:|tel:|javascript:)/i.test(h))return;const bt=!!a.closest('.wp-block-button'),txt=a.textContent.trim().slice(0,60),em=x.t.slice(0,60);
+     if(h[0]==='#'){let id=h.slice(1);try{id=decodeURIComponent(id)}catch(_){}const k='#'+id+'@'+x.id;if(!L.has(k))L.set(k,{u:(x.link||base+'/')+h,txt,em,bt,anc:1,okA:!!(x.d.getElementById(id)||x.d.querySelector('[name="'+CSS.escape(id)+'"]'))});return}
+     let u;try{u=new URL(h,base+'/').href}catch(_){return}if(!L.has(u))L.set(u,{u,txt,em,bt})}));an._links=[...L.values()].slice(0,150)}
+  /* conteúdo de modelo, inglês, repetido (marcas já feitas em cada documento) */
+  {docs.forEach(x=>{if(x.mod)an.plac.push({t:x.t.slice(0,60),u:x.link,m:x.mod});if(x.en)an.plac.push({t:x.t.slice(0,60),u:x.link,m:'Texto em inglês'})});
    vistos.forEach(o=>{if(o.rep.length)an.dup.push({s:o.s,em:[o.t,...o.rep].slice(0,6)})});an.dup=an.dup.slice(0,20);an.plac=an.plac.slice(0,30)}
-  /* desempenho (medição simples) */
-  {const im=docs.reduce((s,x)=>s+x.d.querySelectorAll('img').length,0);const ifr=docs.reduce((s,x)=>s+x.d.querySelectorAll('iframe').length,0);an.perf={ms:Math.round((extra&&extra.ms)||0),imgs:im,ifr,pl:an.plugins.length,psi:null}}
+  /* desempenho (medição simples; o PageSpeed junta psi, a11y, seo, viewport, fontSize, tapTargets depois) */
+  {const im=docs.reduce((s,x)=>s+x.d.querySelectorAll('img').length,0);const ifr=docs.reduce((s,x)=>s+x.d.querySelectorAll('iframe').length,0);an.perf={ms:Math.round(extra.ms||0),imgs:im,ifr,pl:an.plugins.length,psi:null,viewport:null,fontSize:null,tapTargets:null}}
   return an}
-function rvContraste(a,b){const lum=h=>{h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const v=[0,2,4].map(i=>parseInt(h.substr(i,2),16)/255).map(c=>c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4));return .2126*v[0]+.7152*v[1]+.0722*v[2]};
-  const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+/* contraste entre duas cores (#rgb, #rgba, #rrggbb, #rrggbbaa, rgb(), rgba()); 0 se não der para ler */
+function rvContraste(a,b){const rgb=s=>{s=String(s||'').trim().toLowerCase();let m=/^rgba?\(\s*([\d.]+%?)[\s,]+([\d.]+%?)[\s,]+([\d.]+%?)/.exec(s);if(m)return [m[1],m[2],m[3]].map(v=>/%$/.test(v)?parseFloat(v)*2.55:+v);
+    let h=s.replace('#','');if(!/^[0-9a-f]+$/.test(h))return null;if(h.length===3||h.length===4)h=h.slice(0,3).split('').map(c=>c+c).join('');else if(h.length===8)h=h.slice(0,6);if(h.length!==6)return null;return [0,2,4].map(i=>parseInt(h.substr(i,2),16))};
+  const lum=s=>{const c=rgb(s);if(!c)return null;const v=c.map(x=>Math.min(255,Math.max(0,x))/255).map(c=>c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4));return .2126*v[0]+.7152*v[1]+.0722*v[2]};
+  const x=lum(a),y=lum(b);if(x==null||y==null)return 0;return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
 async function rvAnalisar(av,al){const E=rvEn(av.enun);const base=rvBase(al.url);if(!base)throw new Error('Indique o endereço do site do aluno.');
   const r0=await rvGet(base+'/wp-json/');if(!r0.ok||!r0.j)throw new Error('O site não respondeu à leitura automática ('+(r0.st||'sem resposta')+'). Pode colar os dados à mão (botão «Colar dados»).');
-  const [pags,posts,sonda,nav,tem]=await Promise.all([rvTodos(base,'pages'),rvTodos(base,'posts').catch(()=>[]),rvGet(base+'/wp-json/wp/v2/rv-sonda-'+Date.now().toString(36)).catch(()=>({})),
-    rvGet(base+'/wp-json/wp/v2/navigation?per_page=20&_fields=id,content').catch(()=>({})),rvGet(base+'/wp-json/wp/v2/themes?status=active&_fields=name').catch(()=>({}))]);
-  let navOk=null;if(nav&&Array.isArray(nav.j)&&nav.j.length)navOk=nav.j.some(n=>/submenu|has-child/.test((n.content&&n.content.rendered)||''));
-  const tema=tem&&Array.isArray(tem.j)&&tem.j[0]&&tem.j[0].name?(tem.j[0].name.rendered||tem.j[0].name):'';
-  const an=rvAnalisarDados(E,base,r0.j,pags,posts,{ms:r0.dt,msg:sonda&&sonda.j&&sonda.j.message,nav:navOk,tema});
+  const nada=()=>({});const [pags,posts,sonda,nav,tem,tps,txs,home]=await Promise.all([rvTodos(base,'pages'),rvTodos(base,'posts').catch(()=>[]),rvGet(base+'/wp-json/wp/v2/rv-sonda-'+Date.now().toString(36)).catch(nada),
+    rvGet(base+'/wp-json/wp/v2/navigation?per_page=20&_fields=id,content').catch(nada),rvGet(base+'/wp-json/wp/v2/themes?status=active&_fields=name,stylesheet').catch(nada),
+    rvGet(base+'/wp-json/wp/v2/types',12000).catch(nada),rvGet(base+'/wp-json/wp/v2/taxonomies',12000).catch(nada),
+    rvGet(base+'/',15000,true).catch(nada)]);/* página inicial: só para procurar classes do menu e o tema; o HTML não é guardado */
+  let navOk=null,pageList=false;if(nav&&Array.isArray(nav.j)&&nav.j.length){const tx=nav.j.map(n=>String((n.content&&(n.content.rendered||n.content.raw))||'')).join(' ');navOk=/navigation-submenu|submenu|has-child/.test(tx);pageList=/page-list/.test(tx)}
+  const tema=tem&&Array.isArray(tem.j)&&tem.j[0]&&tem.j[0].name?String(tem.j[0].name.rendered||tem.j[0].name):'';
+  const nomes=o=>o&&o.j&&typeof o.j==='object'&&!Array.isArray(o.j)?Object.values(o.j).map(t=>t&&t.name).filter(Boolean).map(String).slice(0,40):[];
+  let homeSub=null,temaSlug='';{const h=home&&home.ok&&home.t||'';if(h){homeSub=/class=["'][^"']*\b(sub-menu|wp-block-navigation-submenu|wp-block-navigation__submenu-container|has-child|menu-item-has-children)\b/.test(h);if(/wp-block-page-list/.test(h))pageList=true;
+    const m=/\/wp-content\/themes\/([a-z0-9_-]+)\//i.exec(h);if(m)temaSlug=m[1]}}
+  const an=rvAnalisarDados(E,base,r0.j,pags,posts,{ms:r0.dt,msg:sonda&&sonda.j&&sonda.j.message,nav:navOk,pageList,homeSub,tema,temaSlug,tipos:nomes(tps),tax:nomes(txs),num:al.num,aluno:al.nome});
   await rvVerLigacoes(an,base,pags.concat(posts));
   {const bt=(an._links||[]).filter(l=>l.bt);const mal=an.links.mal.filter(l=>l.bt);if(an.det.botao&&an.det.botao.e==='ok'&&bt.length&&mal.length===bt.length)an.det.botao={...an.det.botao,e:'parcial',nota:'Os botões apontam para páginas que não abrem.'}}
   delete an._links;rvGuardarAnalise(av,al,an);
-  rvPsi(base).then(s=>{if(s!=null){an.perf.psi=s;save();if(VIEW==='review')vReview()}}).catch(()=>{});return an}
-async function rvVerLigacoes(an,base,docs){const conhecidos=new Set(docs.map(d=>String(d.link||'').replace(/\/$/,'')));conhecidos.add(base);const L=an._links||[];let ver=0;
-  const fila=L.slice();const corre=async()=>{while(fila.length){const l=fila.shift();ver++;const u=l.u.replace(/#.*$/,'').replace(/\/$/,'');
-    if(u.startsWith(base)){if(conhecidos.has(u))continue;const slug=u.slice(base.length).split('/').filter(Boolean).pop()||'';if(/\.(jpe?g|png|webp|gif|pdf|svg)$/i.test(slug)||/\/(wp-content|category|tag|author|page|feed)\//.test(u))continue;
-      const r=await rvGet(`${base}/wp-json/wp/v2/pages?slug=${encodeURIComponent(slug)}&_fields=id`,9000).catch(()=>null);const r2=r&&Array.isArray(r.j)&&r.j.length?r:await rvGet(`${base}/wp-json/wp/v2/posts?slug=${encodeURIComponent(slug)}&_fields=id`,9000).catch(()=>null);
-      if(!(r2&&Array.isArray(r2.j)&&r2.j.length))an.links.mal.push({...l,m:'página inexistente'})}
-    else{try{const c=new AbortController();const to=setTimeout(()=>c.abort(),8000);await fetch(l.u,{mode:'no-cors',signal:c.signal,credentials:'omit'});clearTimeout(to)}catch(_){an.links.mal.push({...l,m:'não abre'})}}}};
-  await Promise.all([corre(),corre(),corre(),corre()]);an.links.ver=ver;an.links.bt=L.filter(l=>l.bt).length;an.links.mal=an.links.mal.slice(0,40)}
-async function rvPsi(base){try{const r=await rvGet('https://www.googleapis.com/pagespeedonline/v5/runPagespeed?category=performance&strategy=mobile&url='+encodeURIComponent(base+'/'),70000);
-  const s=r.j&&r.j.lighthouseResult&&r.j.lighthouseResult.categories&&r.j.lighthouseResult.categories.performance;return s?Math.round(s.score*100):null}catch(_){return null}}
+  rvPsi(base).then(s=>{if(s){an.perf=Object.assign(an.perf||{},s);if(al.an===an)rvGuardarAnalise(av,al,an,true);else save();if(VIEW==='review')vReview()}}).catch(()=>{});return an}
+/* ligações: internas pela REST API, âncoras na própria página; externas não se conseguem verificar (no-cors) */
+async function rvVerLigacoes(an,base,docs){const sw=x=>String(x||'').replace(/^(https?:\/\/)www\./i,'$1').replace(/\/$/,'');const conhecidos=new Set(docs.map(d=>sw(d.link)));conhecidos.add(sw(base));const ids=new Set(docs.map(d=>String(d.id)));const L=an._links||[];let ver=0,nv=0;
+  const existe=async(tipo,id)=>{const r=await rvGet(`${base}/wp-json/wp/v2/${tipo}/${encodeURIComponent(id)}?_fields=id`,9000).catch(()=>null);return !!(r&&r.ok&&r.j&&r.j.id)};
+  const fila=L.slice();const corre=async()=>{while(fila.length){const l=fila.shift();
+    if(l.anc){ver++;if(!l.okA)an.links.mal.push({u:l.u,txt:l.txt,em:l.em,bt:l.bt,m:'âncora inexistente na página'});continue}
+    const u=l.u.replace(/#.*$/,'').replace(/\/$/,'');const bw=base.replace(/^(https?:\/\/)www\./i,'$1'),uw=u.replace(/^(https?:\/\/)www\./i,'$1');
+    if(!uw.startsWith(bw)){nv++;continue}
+    ver++;let U=null;try{U=new URL(l.u)}catch(_){}
+    const pid=U&&(U.searchParams.get('page_id')||U.searchParams.get('p'));
+    if(pid){if(ids.has(pid))continue;const ok=U.searchParams.get('page_id')?await existe('pages',pid):(await existe('posts',pid)||await existe('pages',pid));if(!ok)an.links.mal.push({...l,m:'página inexistente'});continue}
+    if(conhecidos.has(uw))continue;const slug=uw.slice(bw.length).replace(/\?.*$/,'').split('/').filter(Boolean).pop()||'';if(!slug||/\.(jpe?g|png|webp|gif|pdf|svg|mp4|webm|mp3)$/i.test(slug)||/\/(wp-content|category|tag|author|page|feed)\//.test(u))continue;
+    const r=await rvGet(`${base}/wp-json/wp/v2/pages?slug=${encodeURIComponent(slug)}&_fields=id`,9000).catch(()=>null);const r2=r&&Array.isArray(r.j)&&r.j.length?r:await rvGet(`${base}/wp-json/wp/v2/posts?slug=${encodeURIComponent(slug)}&_fields=id`,9000).catch(()=>null);
+    if(!(r2&&Array.isArray(r2.j)&&r2.j.length))an.links.mal.push({...l,m:'página inexistente'})}};
+  await Promise.all([corre(),corre(),corre(),corre()]);an.links.ver=ver;an.links.nv=nv;an.links.bt=L.filter(l=>l.bt).length;an.links.mal=an.links.mal.slice(0,40)}
+/* PageSpeed (telemóvel): desempenho, acessibilidade e SEO + testes de adaptação ao telemóvel (true/false/null) */
+async function rvPsi(base){try{const r=await rvGet('https://www.googleapis.com/pagespeedonline/v5/runPagespeed?category=performance&category=accessibility&category=seo&strategy=mobile&url='+encodeURIComponent(base+'/'),90000);
+  const lh=r&&r.j&&r.j.lighthouseResult;if(!lh)return null;const C=lh.categories||{},A=lh.audits||{};const sc=k=>C[k]&&C[k].score!=null?Math.round(C[k].score*100):null;
+  const au=k=>{const a=A[k];return !a||a.score==null||/notApplicable|manual|error|informative/.test(a.scoreDisplayMode||'')?null:a.score>=.9};
+  const o={psi:sc('performance'),a11y:sc('accessibility'),seo:sc('seo'),viewport:au('viewport'),fontSize:au('font-size'),tapTargets:au('tap-targets')};return Object.values(o).some(v=>v!=null)?o:null}catch(_){return null}}
 /* correção automática (1.183): sugestão + confiança por critério, estimativa nos critérios que não se veem de fora,
    pontos e comentários preenchidos sozinhos (só onde o professor ainda não mexeu), lista do que falta rever */
 const rvCfg=()=>{const d=RV();if(!d.cfg||typeof d.cfg!=='object')d.cfg={};const c=d.cfg;['aplicar','estimar','comentar','analisar','capturas'].forEach(k=>{if(c[k]==null)c[k]=true});return c};
-function rvEstimar(k,an){const plac=an.plac.length,mau=an.a11y.some(x=>x.e==='falta');
-  if(k==='responsivo')return [!an.ok?0:Math.max(.5,1-(plac?.25:0)-(mau?.25:0)),'Estimativa: os temas atuais adaptam-se ao telemóvel'+(plac||mau?', mas há problemas de qualidade (conteúdo de modelo ou contraste)':'')+'. Confirmar nas capturas.'];
-  if(k==='menu'){const f=an.pags.filter(p=>p.pai).length;return [f?.75:.5,f?'Estimativa: há páginas filhas, provavelmente em submenus. Confirmar nas capturas.':'Estimativa: confirmar nas capturas se o menu tem submenus.']}
-  if(k==='temawp')return [an.ok?.75:0,'Estimativa: confirmar o tema e a personalização nas capturas.'];
-  if(k==='plugins')return [.5,'Estimativa: nenhuma extensão visível de fora; confirmar no painel.'];
-  if(k==='idioma')return [an.ok?.75:0,'Estimativa: confirmar o idioma do painel.'];
+/* estimativa nos critérios que não se veem de fora: [fração, nota, confiança?] ou null quando não há sinal nenhum (fica vazio e «por rever») */
+function rvEstimar(k,an){const d=an.det[k]||{};const s=+d.sinais||0;const P=an.perf||{};
+  if(k==='responsivo'){/* d.sinais = problemas de largura fixa; an.perf = testes de telemóvel do PageSpeed (chegam depois) */
+    const T=[P.viewport,P.fontSize,P.tapTargets].filter(v=>v===true||v===false),bons=T.filter(v=>v).length;if(!T.length&&!s)return null;
+    const f=Math.max(0,(T.length?bons/T.length:1)-Math.min(.5,.25*s));const conf=T.length===3&&(f===0||f===1)?'alta':T.length>=2?'media':'baixa';
+    const at=s?' '+String(d.nota||'').replace(/^[\s\S]*?(Atenção:)/,'$1'):'';
+    return [f,'Estimativa: '+(T.length?`passou ${bons} de ${T.length} verificações de telemóvel`:'sem verificações de telemóvel')+(s?`; ${s} problema(s) de largura fixa.`+at:'; sem elementos de largura fixa.')+(conf==='alta'?'':' Confirmar nas capturas.'),conf]}
+  if(k==='menu'){const f=an.pags.filter(p=>p.pai).length;if(!f&&!s)return null;return [.75,'Estimativa: há páginas filhas, provavelmente em submenus. Confirmar nas capturas.']}
+  if(k==='temawp'){if(!s)return null;return [.75,'Estimativa: há sinais de personalização (logótipo/ícone); confirmar o tema nas capturas.']}
+  if(k==='plugins'){const n=(an.plugins||[]).length;if(!n)return null;return [Math.min(1,n/3),'Estimativa: '+n+' extensão(ões) visível(eis) de fora; confirmar no painel.']}
+  if(k==='idioma'){const L=an.ling||{};if(!L.pt&&!L.out)return null;return [L.pt>L.out?.75:L.out>L.pt?0:.5,'Estimativa: confirmar o idioma do painel.']}
   return null}
 const rvConfTxt={alta:'confiança alta',media:'confiança média',baixa:'estimativa'};
-function rvComTxt(d){const n=String(d.nota||'').replace(/^Estimativa: /,'');return d.e==='ok'?'✓ '+n:d.e==='parcial'?'A melhorar: '+n:'Em falta: '+n}
+/* comentário de um critério: nota da deteção + (parcial/falta) até 2 páginas de onde[] e a sugestão de RV_MELHORAR */
+function rvComTxt(d,k){let n=String(d.nota||'').replace(/^Estimativa: /,'').trim();if(d.e==='ok')return '✓ '+n;if(n&&!/[.!?…]$/.test(n))n+='.';
+  const pg=(d.onde||[]).map(o=>o&&o.t).filter(t=>t&&!n.includes(t)).slice(0,2);if(pg.length)n+=' '+(pg.length>1?'Páginas':'Página')+' a rever: '+rvJunta(pg.map(t=>'«'+t+'»'))+'.';
+  const m=k&&RV_MELHORAR[k];if(m)n+=' Sugestão: '+m+'.';return (d.e==='parcial'?'A melhorar: ':'Em falta: ')+n}
 /* apreciação geral (1.184): texto corrido escrito a partir do trabalho e da nota de cada aluno, com muitas variantes de frase;
    a semente (al.comGSeed) muda com «Escrever outra» e as frases já usadas por colegas da mesma avaliação são evitadas */
 const RV_FORTE={url:'o endereço do site no formato pedido',online:'o site sempre acessível',idioma:'o painel configurado em português',titulo:'o título do site',descricao:'a descrição do site',paginas:'a quantidade de páginas com conteúdo',
@@ -208,6 +323,7 @@ const RV_FR={
   alt:['Descreve as imagens no texto alternativo, para quem não as consegue ver.','Falta o texto alternativo nas imagens.','Acrescenta a descrição (texto alternativo) às imagens.'],
   links:['{Há uma ligação que não abre: confirma-a.|Há {n} ligações que não abrem: confirma-as.}','Verifica as ligações: {uma não funciona|{n} não funcionam}.','Corrige {a ligação partida|as {n} ligações partidas}.'],
   tema:['O conteúdo tem de corresponder a um dos temas propostos.','Lembra-te de que o site devia tratar um dos temas do enunciado.','O tema do site afasta-se do que foi pedido.'],
+  ct:['Ficaram por tratar alguns conteúdos do tema: {L}.','Do que o tema propõe, falta ainda {L}.','Para completar o tema, desenvolve também {L}.','O site ganhava em tratar ainda {L}.'],
   fecha:{ex:['Continua assim!','Um exemplo para a turma.','Excelente trabalho!','Mantém este nível nos próximos módulos.','Muitos parabéns!'],
     mb:['Continua com este empenho!','Com pequenos acertos fica excelente.','Bom trabalho!','Estás no caminho certo.','Força nos acertos finais!'],
     b:['Com estes acertos, a nota sobe.','Confio que consegues melhorar.','Vale a pena rever estes pontos.','Continua a trabalhar!','Estás quase lá.'],
@@ -218,12 +334,16 @@ const rvJunta=L=>L.length<2?L.join(''):L.slice(0,-1).join(', ')+' e '+L[L.length
 function rvComGeral(E,al,an,av){const rnd=rvRng(al.id+'|'+(al.comGSeed||0));const pick=(L,usados)=>{const liv=usados?L.filter(x=>!usados.has(x)):L;const X=liv.length?liv:L;const f=X[Math.floor(rnd()*X.length)];esc_.push(f);return f};
   const baral=L=>{const X=L.slice();for(let i=X.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[X[i],X[j]]=[X[j],X[i]]}return X};
   const usados=new Set();(av?av.al:[]).forEach(o=>{if(o!==al&&o.comGAuto&&Array.isArray(o.comGF))o.comGF.forEach(f=>usados.add(f))});const esc_=[];
-  const T=rvTot(al,E);const r=T.t/(rvMax(E)||1);const b=r>=.9?'ex':r>=.75?'mb':r>=.6?'b':r>=.475?'s':'ins';
+  /* escalão: com critérios vazios, nota projetada (média dos preenchidos aplicada aos vazios), não a nota incompleta */
+  /* sem nenhum ponto não há nota: não há apreciação automática (vazio ≠ zero) */
+  const T=rvTot(al,E);if(!T.n){al.comGF=[];return ''}const cheio=c=>al.pts[c.id]!=null&&al.pts[c.id]!=='';const mxP=E.crit.filter(cheio).reduce((s,c)=>s+(+c.pts||0),0);
+  /* escalão pelo inteiro em valores (o mesmo arredondamento de rvVal): 18 ex · 15 mb · 12 b · 10 s */
+  const r=!T.c&&mxP?T.t/mxP:T.t/(rvMax(E)||1);const vi=Math.floor(r*20+.5+1e-9);const b=vi>=18?'ex':vi>=15?'mb':vi>=12?'b':vi>=10?'s':'ins';
   const nome=String(al.nome||'').trim().split(/\s+/)[0]||'Olá';const sub=(f,o)=>{const n=o&&o.n;let t=f.replace(/\{([^{}|]*(?:\{n\}[^{}|]*)*)\|([^{}|]*(?:\{n\}[^{}|]*)*)\}/g,(m,a,b)=>n==1?a:b).replace('{N}',nome).replace(/\{(de|em):L\}/,(m,p)=>rvJunta(((o&&o.I)||[]).map(x=>p+' '+x))).replace('{L}',o&&o.L||'').replace(/\{n\}/g,n||'');
     return t.replace(/\b(de|em) (o|a|os|as)\b/g,(m,p,q)=>(p==='de'?'d':'n')+q).replace(/\b(De|Em) (o|a|os|as)\b/g,(m,p,q)=>(p==='De'?'D':'N')+q)};
   const det=c=>c.auto&&an.det[c.auto];
   const fortes=baral(E.crit.filter(c=>{const d=det(c);return d&&d.e==='ok'&&al.conf[c.id]==='alta'&&RV_FORTE[c.auto]&&!['url','online','idioma','descricao'].includes(c.auto)})).slice(0,2+Math.floor(rnd()*2)).map(c=>RV_FORTE[c.auto]);
-  const perdas=E.crit.map(c=>({c,p:(+c.pts||0)-(+al.pts[c.id]||0)})).filter(x=>x.p>0&&x.c.auto&&RV_MELHORAR[x.c.auto]&&!['paginas','tema'].includes(x.c.auto)).sort((a,b)=>b.p-a.p||rnd()-.5);
+  const perdas=E.crit.filter(cheio).map(c=>({c,p:(+c.pts||0)-(+al.pts[c.id]||0)})).filter(x=>x.p>0&&x.c.auto&&RV_MELHORAR[x.c.auto]&&!['paginas','tema'].includes(x.c.auto)).sort((a,b)=>b.p-a.p||rnd()-.5);
   const mel=perdas.slice(0,b==='ex'?1:3).map(x=>RV_MELHORAR[x.c.auto]);
   const F=[sub(pick(RV_FR.abre[b],usados))];const meio=[];
   if(fortes.length)meio.push(sub(pick(RV_FR.forte,usados),{L:rvJunta(fortes),I:fortes}));
@@ -231,26 +351,42 @@ function rvComGeral(E,al,an,av){const rnd=rvRng(al.id+'|'+(al.comGSeed||0));cons
   const pl=[...new Set(an.plac.map(x=>x.t))];if(pl.length)extra.push(sub(pick(RV_FR.modelo,usados),{L:rvJunta(pl.slice(0,3).map(t=>'«'+t+'»'))}));
   if(an.det.tema&&an.det.tema.e==='falta')extra.push(sub(pick(RV_FR.tema,usados)));
   if(mel.length)meio.push(sub(pick(RV_FR.mel,usados),{L:rvJunta(mel)}));
+  {const tm=an.tema;const td=an.det.tema;if(tm&&tm.best&&Array.isArray(tm.cob)&&td&&td.e!=='falta'){const C=rvCurso(E.curso);const L=[...(Array.isArray(E.temas)?E.temas:[]),...((C&&C.temas)||[])];
+    const t=L.find(x=>x&&x.n&&Array.isArray(x.ct)&&x.ct.length&&normT(x.n)===normT(tm.best));const fal=t?t.ct.filter((x,i)=>!tm.cob.includes(i)):[];
+    if(fal.length)meio.push(sub(pick(RV_FR.ct,usados),{L:rvJunta(fal.slice(0,3).map(x=>'«'+x+'»'))}))}}
   if(an.a11y.some(x=>/Texto alternativo/.test(x.t)&&x.e==='falta'))extra.push(sub(pick(RV_FR.alt,usados)));
   if(an.links.mal.length)extra.push(sub(pick(RV_FR.links,usados),{n:an.links.mal.length}));
   if(rnd()<.5&&meio.length>1&&b!=='ex'&&b!=='mb')meio.reverse();
   F.push(...meio,...baral(extra).slice(0,b==='ins'||b==='s'?3:2),sub(pick(RV_FR.fecha[b],usados)));
   al.comGF=esc_;return F.join(' ').replace(/\s+/g,' ').trim()}
-function rvAplicarAuto(av,al,forcar){const E=rvEn(av.enun);const cfg=rvCfg();const an=al.an;if(!an)return 0;al.pts=al.pts||{};al.com=al.com||{};al.auto=al.auto||{};al.comAuto=al.comAuto||{};let n=0;
-  if(cfg.aplicar||forcar)E.crit.forEach(c=>{const s=al.sug[c.id];if(s==null)return;if(al.pts[c.id]==null||al.pts[c.id]===''||al.auto[c.id]){if(al.pts[c.id]!==s)n++;al.pts[c.id]=s;al.auto[c.id]=true}});
-  if(cfg.comentar||forcar){E.crit.forEach(c=>{const d=c.auto&&an.det[c.auto];if(!d||al.conf[c.id]==='baixa'||d.e==='manual')return;if(!al.com[c.id]||al.comAuto[c.id]){al.com[c.id]=rvComTxt(d);al.comAuto[c.id]=true}});
-    if(!al.comG||al.comGAuto){al.comG=rvComGeral(E,al,an,av);al.comGAuto=true}}
+/* só mexe no que está vazio ou ainda é automático (al.auto / al.comAuto); sugestão que desaparece apaga só o automático */
+function rvAplicarAuto(av,al,forcar){const E=rvEn(av.enun);const cfg=rvCfg();const an=al.an;if(!an)return 0;al.pts=al.pts||{};al.com=al.com||{};al.auto=al.auto||{};al.comAuto=al.comAuto||{};al.sug=al.sug||{};al.conf=al.conf||{};let n=0;
+  if(cfg.aplicar||forcar)E.crit.forEach(c=>{const id=c.id,s=al.sug[id];
+    if(s==null||s===''){if(al.auto[id]){delete al.pts[id];delete al.auto[id];n++}return}
+    if((al.limpo||{})[id])return;/* vazio deixado pelo professor: só «Aplicar sugestões a todos» o volta a preencher */
+    if(al.pts[id]==null||al.pts[id]===''||al.auto[id]){const v=Math.max(0,Math.min(+c.pts||0,Math.round((+s||0)*2)/2));if(al.pts[id]!==v)n++;al.pts[id]=v;al.auto[id]=true}});
+  if(cfg.comentar||forcar){E.crit.forEach(c=>{const id=c.id,d=c.auto&&an.det[c.auto];const pode=d&&al.sug[id]!=null&&al.conf[id]&&al.conf[id]!=='baixa'&&d.e!=='manual';
+    if(pode){if(!al.com[id]||al.comAuto[id]){al.com[id]=rvComTxt(d,c.auto);al.comAuto[id]=true}}else if(al.comAuto[id]){delete al.com[id];delete al.comAuto[id]}});
+    if(!al.comG||al.comGAuto){const g=rvComGeral(E,al,an,av);if(g){al.comG=g;al.comGAuto=true}else{delete al.comG;delete al.comGAuto}}}
   if(n)rvLog(al,'Correção automática: '+n+' critério(s)');return n}
-const rvPorRever=(al,E)=>E.crit.filter(c=>!(al.visto||{})[c.id]&&(al.pts[c.id]==null||al.pts[c.id]===''||((al.auto||{})[c.id]&&(al.conf||{})[c.id]!=='alta'))).length;
-function rvGuardarAnalise(av,al,an){const E=rvEn(av.enun);const cfg=rvCfg();const ant=al.an;al.an=an;al.sug={};al.conf={};
-  E.crit.forEach(c=>{const d=c.auto&&an.det[c.auto];if(!d)return;let f,conf;
-    if(d.e==='manual'||(c.auto==='menu'&&d.e==='parcial')){if(!cfg.estimar)return;const e=rvEstimar(c.auto,an);if(!e)return;f=e[0];conf='baixa';an.det[c.auto]={...d,nota:e[1]}}
-    else{f=d.e==='ok'?1:d.q!=null?d.q*.75:d.e==='parcial'?.5:0;conf=d.e==='parcial'?'media':'alta';if(c.auto==='titulos'&&an.plac.length)f=Math.min(f,.75)}
-    al.sug[c.id]=Math.round((+c.pts||0)*f*2)/2;al.conf[c.id]=conf});
-  if(ant){const mud=[];E.crit.forEach(c=>{const a=ant.det&&ant.det[c.auto],b=an.det[c.auto];if(a&&b&&a.e!==b.e)mud.push(c.n+': '+a.e+' → '+b.e)});al.difAn=mud}
-  rvLog(al,'Análise automática'+(ant?' (nova)':''));rvAplicarAuto(av,al);save()}
+/* por rever: vazios, automáticos sem confiança alta e os que mudaram na última análise (al.difIds), menos os já vistos */
+const rvPorRever=(al,E)=>E.crit.filter(c=>!(al.visto||{})[c.id]&&(al.pts[c.id]==null||al.pts[c.id]===''||((al.auto||{})[c.id]&&(al.conf||{})[c.id]!=='alta')||(al.difIds||[]).includes(c.id))).length;
+/* sugestão por critério: ok 1 · parcial d.q (ou 0,5) · falta 0 (falta com q>0: q, média) · manual → rvEstimar (null = sem sugestão).
+   Confiança alta só em 0/1 com base (sinais ≥ 1 onde o campo existe; idioma: 2+ indícios, 1 = média); parcial = média.
+   soSug: só recalcula (chegada do PageSpeed), sem diferenças, «visto» nem registo */
+function rvGuardarAnalise(av,al,an,soSug){const E=rvEn(av.enun);const cfg=rvCfg();const ant=soSug?null:al.an;al.an=an;al.sug={};al.conf={};
+  E.crit.forEach(c=>{let d=c.auto&&an.det[c.auto];if(!d)return;if(d.nota0!=null){d={...d,nota:d.nota0};delete d.nota0;an.det[c.auto]=d}let f,conf;const k=c.auto;
+    if(d.e==='manual'||(k==='menu'&&d.e==='parcial')){if(!cfg.estimar)return;const e=rvEstimar(k,an);if(!e)return;f=e[0];conf=e[2]||'baixa';an.det[k]={...d,nota0:d.nota,nota:e[1]}}
+    else if(d.e==='ok'||(d.e==='falta'&&!(+d.q>0))){f=d.e==='ok'?1:0;const L=an.ling||{};
+      const b=k==='idioma'?(d.e==='ok'?(L.pt!=null?L.pt:+d.sinais||0):(L.out!=null?L.out:1)):('sinais' in d&&k!=='responsivo')?(+d.sinais||0):2;
+      conf=b>=2||(b>=1&&k!=='idioma')?'alta':'media'}
+    else{const q=d.q!=null&&d.q!==''&&Number.isFinite(+d.q)?+d.q:null;f=d.e==='parcial'?(q!=null?q:.5):q;conf='media'}
+    const p=+c.pts||0;f=Math.max(0,Math.min(1,+f||0));al.sug[c.id]=Math.max(0,Math.min(p,Math.round(p*f*2)/2));al.conf[c.id]=conf});
+  if(ant){const mud=[],ids=[];E.crit.forEach(c=>{const a=ant.det&&ant.det[c.auto],b=an.det[c.auto];if(a&&b&&a.e!==b.e){mud.push(c.n+': '+a.e+' → '+b.e);ids.push(c.id)}});al.difAn=mud;al.difIds=ids;
+    if(al.visto)ids.forEach(id=>delete al.visto[id])}
+  if(!soSug)rvLog(al,'Análise automática'+(ant?' (nova)':''));rvAplicarAuto(av,al);save()}
 async function rvCorrigirTodos(av,btn){const L=av.al.filter(x=>x.url);let ok=0,err=0,i=0;const fila=L.slice();
-  const vez=async()=>{while(fila.length){const al=fila.shift();i++;if(btn)btn.textContent=`A corrigir ${i} de ${L.length}…`;try{await rvAnalisar(av,al);rvAplicarAuto(av,al,true);ok++}catch(_){err++}}};
+  const vez=async()=>{while(fila.length){const al=fila.shift();i++;if(btn)btn.textContent=`A corrigir ${i} de ${L.length}…`;try{await rvAnalisar(av,al);ok++}catch(_){err++}}};
   await Promise.all([vez(),vez(),vez()]);save();return {ok,err,sem:av.al.length-L.length}}
 /* colar dados à mão (quando o site não deixa ler diretamente) */
 function rvColarDlg(av,al){openDrawer('Colar os dados do site',`<div class="ed"><p class="hint" style="margin-top:0">Abra no browser os dois endereços abaixo, selecione tudo (Ctrl+A), copie e cole aqui.</p>
@@ -258,7 +394,7 @@ function rvColarDlg(av,al){openDrawer('Colar os dados do site',`<div class="ed">
   <p><b>2.</b> <code>${esc(rvBase(al.url)||'https://…')}/wp-json/wp/v2/pages?per_page=100</code></p><textarea id="rvc-p" rows="6" placeholder="Cole aqui o segundo"></textarea>
   <button class="btn pri" id="rvc-ok" style="margin-top:10px">${ic('check',14)} Analisar</button></div>`);
   $('#rvc-ok').onclick=()=>{try{const root=esLimpo(JSON.parse($('#rvc-r').value||'{}'));const pg=esLimpo(JSON.parse($('#rvc-p').value||'[]'));if(!Array.isArray(pg))throw new Error('O segundo texto não é uma lista de páginas.');
-    const an=rvAnalisarDados(rvEn(av.enun),rvBase(al.url),root,pg,[],{});delete an._links;rvGuardarAnalise(av,al,an);closeDrawer();toast('Análise feita','ok');vReview()}catch(e){toast('Não foi possível ler: '+e.message,'erro')}}}
+    const an=rvAnalisarDados(rvEn(av.enun),rvBase(al.url),root,pg,[],{num:al.num,aluno:al.nome});delete an._links;rvGuardarAnalise(av,al,an);closeDrawer();toast('Análise feita','ok');vReview()}catch(e){toast('Não foi possível ler: '+e.message,'erro')}}}
 /* ---------- imagens (carregar / colar), áudio ---------- */
 function rvImgFicheiro(f){return new Promise((ok,ko)=>{if(!f||!/^image\//.test(f.type))return ko(new Error('Escolha uma imagem.'));const u=URL.createObjectURL(f);const im=new Image();
   im.onload=()=>{const s=Math.min(1,1400/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
@@ -294,7 +430,7 @@ function rvLupa(html){let d=$('#rvlupa');if(!d){d=document.createElement('div');
   const esc_=e=>{if(e.key==='Escape'){const z=$('#rvlupa');if(z)z.remove();removeEventListener('keydown',esc_)}};addEventListener('keydown',esc_)}
 function rvLadoALado(c,al,E){const ref=rvRef(E,c.ref);const d=al&&al.an&&c.auto&&al.an.det[c.auto];const u=d&&d.onde&&d.onde[0]?d.onde[0].u:'';const sh=(al.shots||[]).filter(s=>s.crit===c.id);
   rvLupa(`<h3 style="margin:4px 0 10px">${esc(c.n)}</h3><div class="rvlado"><figure><figcaption>✓ Exemplo correto</figcaption>${ref?`<img src="${ref}" alt="Exemplo correto: ${esc(c.n)}">`:'<p class="mut">Sem exemplo.</p>'}</figure>
-   <figure><figcaption>Trabalho do aluno${u?` · <a href="${esc(u)}" target="_blank" rel="noopener">abrir a página</a>`:''}</figcaption>${sh.length?sh.map(s=>`<div class="rvfig"><img src="${esc(s.src)}" alt="">${rvSvgAnot(s.anot)}</div>`).join(''):u?`<img src="${esc(rvShot(u,1280,900))}" alt="Captura da página do aluno" loading="lazy">`:'<p class="mut">Sem captura: carregue uma no separador Capturas.</p>'}</figure></div>`)}
+   <figure><figcaption>Trabalho do aluno${u?` · <a href="${esc(rvLnk(u))}" target="_blank" rel="noopener">abrir a página</a>`:''}</figcaption>${sh.length?sh.map(s=>`<div class="rvfig"><img src="${esc(s.src)}" alt="">${rvSvgAnot(s.anot)}</div>`).join(''):u?`<img src="${esc(rvShot(u,1280,900))}" alt="Captura da página do aluno" loading="lazy">`:'<p class="mut">Sem captura: carregue uma no separador Capturas.</p>'}</figure></div>`)}
 /* ---------- estrutura da vista ---------- */
 TITLES.review='Spruce Review';
 function rvShell(tab,body){const I=[['av','file','Avaliações'],['enun','clipboard','Enunciados'],['com','chat','Comentários'],['ref','image','Exemplos corretos']];
@@ -323,7 +459,7 @@ function rvNovaDlg(){const a=A();const TT=rvTurmas();if(!TT.length)return toast(
   $('#rvn-ok').onclick=()=>{const e=$('#rvn-e');if(!e)return;const av={id:uid(),titulo:$('#rvn-t').value.trim()||'Teste prático — Módulo 03',enun:e.value,curso:$('#rvn-c').value,data:$('#rvn-d').value,tid:$('#rvn-tu').value||'',al:[],criado:Date.now()};
     const t=a&&a.turmas.find(x=>x.id===av.tid);if(t)rvJuntarTurma(av,t);RV().av.unshift(av);save();try{audit('Spruce Review','Avaliação criada',av.titulo)}catch(_){}closeDrawer();UI.rvEd={k:'av',id:av.id};vReview()}}
 function rvJuntarTurma(av,t){let n=0;(t.alunos||[]).filter(a=>a.frequenta!==false).sort((a,b)=>(+a.num||0)-(+b.num||0)).forEach(a=>{if(av.al.some(x=>x.aid===a.id))return;av.al.push({id:uid(),aid:a.id,num:a.num||'',nome:a.nome||'',url:'',pts:{},com:{},shots:[],hist:[]});n++});return n}
-function rvMedia(av){const E=rvEn(av.enun);const V=av.al.filter(a=>rvTot(a,E).n).map(a=>rvVal(rvTot(a,E).t,E));return V.length?Math.round(V.reduce((s,v)=>s+v,0)/V.length*10)/10:null}
+function rvMedia(av){const E=rvEn(av.enun);const V=av.al.filter(a=>rvTot(a,E).n).map(a=>rvValX(rvTot(a,E).t,E));return V.length?Math.round(V.reduce((s,v)=>s+v,0)/V.length*10)/10:null}
 /* ---------- uma avaliação: alunos, turma, exportar ---------- */
 function rvAv(av){const E=rvEn(av.enun);const tab=UI.rvAvTab||'al';
   $('#view').innerHTML=rvShell('av',`<div class="rvhd"><button class="btn" id="rv-vt">${ic('back',15)} Avaliações</button><h2>${esc(av.titulo)}</h2><span class="rvsp"></span><span class="mut">TIC · Módulo 03 · ${esc((rvCurso(E.curso)||{}).n||'')} · ${rvMax(E)} pts = 20 valores</span></div>
@@ -346,7 +482,7 @@ function rvAvAlunos(m,av,E){const mx=rvMax(E);
     toast(`${r.ok} sites corrigidos`+(r.err?` · ${r.err} sem resposta (use «Colar dados»)`:'')+(r.sem?` · ${r.sem} sem endereço`:'')+(rev?` · ${rev} critérios para rever`:''),r.err?'aviso':'ok');rvAv(av)};
   $('#rv-cfg').onclick=()=>rvCfgDlg(()=>rvAv(av));
   $('#rv-ana').onclick=async e=>{const b=e.currentTarget;b.disabled=true;let ok=0,err=0;for(const al of av.al.filter(x=>x.url)){b.textContent='A analisar '+(ok+err+1)+'…';try{await rvAnalisar(av,al);ok++}catch(_){err++}}toast(`${ok} sites analisados`+(err?`, ${err} sem resposta`:''),err?'aviso':'ok');rvAv(av)};
-  $('#rv-sug').onclick=()=>{let n=0;av.al.forEach(al=>{if(!al.sug)return;E.crit.forEach(c=>{if(al.sug[c.id]!=null&&(al.pts[c.id]==null||al.pts[c.id]==='')){al.pts[c.id]=al.sug[c.id];n++}});rvLog(al,'Sugestões aplicadas')});save();toast(n+' pontos preenchidos (só onde estava vazio)','ok');rvAv(av)};
+  $('#rv-sug').onclick=()=>{let n=0;av.al.forEach(al=>{if(!al.sug)return;E.crit.forEach(c=>{if(al.sug[c.id]!=null&&(al.pts[c.id]==null||al.pts[c.id]==='')){al.pts[c.id]=al.sug[c.id];if(al.limpo)delete al.limpo[c.id];n++}});rvLog(al,'Sugestões aplicadas')});save();toast(n+' pontos preenchidos (só onde estava vazio)','ok');rvAv(av)};
   $('#rv-del').onclick=()=>{if(!confirm('Apagar a avaliação «'+av.titulo+'» e todas as correções?'))return;const L=RV().av;L.splice(L.indexOf(av),1);save();UI.rvEd=null;vReview()}}
 function rvCfgDlg(fim){const c=rvCfg();const o=[['analisar','Corrigir logo que o endereço do site é escrito'],['aplicar','Dar os pontos sugeridos pela análise (só onde ainda não mexeu)'],['estimar','Estimar também os critérios que não se veem de fora (menu, tema, adaptação ao telemóvel), marcados para rever'],['comentar','Escrever os comentários para o aluno e a apreciação geral (só onde ainda não escreveu)'],['capturas','Mostrar ao aluno as capturas das páginas onde cada bloco foi encontrado']];
   openDrawer('Correção automática',`<div class="ed"><p class="hint" style="margin-top:0">O que muda à mão nunca é substituído. O que fica com confiança média ou em estimativa aparece em «por rever».</p>${o.map(([k,l])=>`<label class="chk"><input type="checkbox" data-rvcf="${k}" ${c[k]?'checked':''}> <span>${l}</span></label>`).join('')}<button class="btn pri" id="rvcf-ok" style="margin-top:12px">${ic('check',14)} Guardar</button></div>`);
@@ -366,7 +502,7 @@ function rvPadraoDlg(av,E){openDrawer('Gerar endereços pelo padrão',`<div clas
   $('#rvp-ok').onclick=()=>{const p=$('#rvp-p').value.trim();let n=0;av.al.forEach(al=>{if(al.url)return;const nm=normT(String(al.nome).split(/\s+/)[0]||'').replace(/[^a-z0-9]/g,'');al.url=p.replace('{nn}',String(al.num||'').padStart(2,'0')).replace('{nome}',nm);n++});save();closeDrawer();toast(n+' endereços preenchidos — confirme-os','ok');rvAv(av)}}
 /* turma: estatísticas e mapa de calor */
 function rvAvTurma(m,av,E){const C=av.al.filter(a=>rvTot(a,E).n);if(!C.length){m.innerHTML='<div class="rvvazio"><p>Ainda não há correções.</p></div>';return}
-  const V=C.map(a=>rvVal(rvTot(a,E).t,E));const med=V.reduce((s,v)=>s+v,0)/V.length;const so=[...V].sort((a,b)=>a-b);const mediana=so.length%2?so[(so.length-1)/2]:(so[so.length/2-1]+so[so.length/2])/2;
+  const V=C.map(a=>rvVal(rvTot(a,E).t,E));const med=C.reduce((s,a)=>s+rvValX(rvTot(a,E).t,E),0)/C.length;const so=[...V].sort((a,b)=>a-b);const mediana=so.length%2?so[(so.length-1)/2]:(so[so.length/2-1]+so[so.length/2])/2;
   const pos=V.filter(v=>v>=9.5).length;const bins=[0,0,0,0,0];V.forEach(v=>bins[v<5?0:v<9.5?1:v<14?2:v<17?3:4]++);const bl=['0–4','5–9','10–13','14–16','17–20'];const mb=Math.max(...bins,1);
   const pc=E.crit.map(c=>{const L=C.map(a=>a.pts[c.id]).filter(v=>v!=null&&v!=='');const r=L.length?L.reduce((s,v)=>s+(+v||0),0)/L.length/(+c.pts||1):null;return {c,r}});const piores=pc.filter(x=>x.r!=null).sort((a,b)=>a.r-b.r).slice(0,5);
   const cor=r=>r==null?'var(--line)':`hsl(${Math.round(r*120)} 70% ${r>.5?42:48}%)`;
@@ -443,14 +579,14 @@ function rvAlCorrecao(m,av,E,al){const an=al.an;al.com=al.com||{};al.audio=al.au
   m.innerHTML=`${!an?`<div class="alert">${ic('info',15)} Ainda sem análise automática. ${al.url?`<button class="btn pri" id="rv-an1">${ic('search',14)} Analisar o site</button>`:'Indique o endereço do site na lista de alunos.'}</div>`:(()=>{const r=rvPorRever(al,E);al.visto=al.visto||{};return `<div class="rvbar rvauto">${r?`<span class="rvb pa">${r} critério(s) por rever</span>`:'<span class="rvb ok">✓ Tudo revisto</span>'}<label class="chk"><input type="checkbox" id="rv-so" ${UI.rvSoRever?'checked':''}> Mostrar só o que falta rever</label><span class="rvsp"></span>${r?`<button class="btn pri" id="rv-tv">${ic('checks',14)} Dar tudo como revisto</button>`:''}<button class="btn" id="rv-sug1">${ic('sparkle',14)} Refazer a correção automática</button></div>`})()}
    ${E.doms.map((d,di)=>{const C=E.crit.filter(c=>c.dom===di);if(!C.length)return '';const s=C.reduce((x,c)=>x+(+al.pts[c.id]||0),0),sm=C.reduce((x,c)=>x+(+c.pts||0),0);
      return `<section class="rvpanel"><h3>${esc(d)} <span class="rvsp"></span><span class="mut">${nf(s)} / ${sm}</span></h3>${C.map(c=>{const v=al.pts[c.id];const nv=rvNivel(v,c.pts);const det=an&&c.auto&&an.det[c.auto];const sg=al.sug&&al.sug[c.id];const cf=(al.conf||{})[c.id];const au=(al.auto||{})[c.id];
-       const rever=!(al.visto||{})[c.id]&&(v==null||v===''||(au&&cf!=='alta'));if(UI.rvSoRever&&!rever)return '';
+       const rever=!(al.visto||{})[c.id]&&(v==null||v===''||(au&&cf!=='alta')||(al.difIds||[]).includes(c.id));if(UI.rvSoRever&&!rever)return '';
        return `<div class="rvcrit${rever?' rvrever':''}" id="rvc-${c.id}"><div class="rvci">${c.ref?`<button type="button" class="rvthumb" data-rvlado="${c.id}" title="Ver o exemplo correto lado a lado"><img src="${rvRef(E,c.ref)}" alt="Exemplo correto: ${esc(c.n)}" loading="lazy"></button>`:''}
-         <div class="rvct"><b>${esc(c.n)}</b> <span class="mut">(${nf(c.pts)} pts)</span><div class="mut rvdesc">${esc(c.desc||'')}</div>${det?`<div class="rvdet">${rvEst(det.e)} ${esc(det.nota||'')}${det.onde&&det.onde.length?' · '+det.onde.map(o=>`<a href="${esc(o.u)}" target="_blank" rel="noopener">${esc(o.t)}</a>`).join(', '):''}${sg!=null?` · <span class="mut">sugestão: ${nf(sg)}</span>`:''}</div>`:''}${au?`<div class="rvdet"><span class="rvb ${cf==='alta'?'ok':cf==='media'?'pa':'ma'}">automático · ${rvConfTxt[cf]||''}</span>${rever?` <button type="button" class="btn rvvis" data-rvvis="${c.id}">${ic('check',13)} Revisto</button>`:''}</div>`:rever&&v!=null&&v!==''?`<div class="rvdet"><button type="button" class="btn rvvis" data-rvvis="${c.id}">${ic('check',13)} Revisto</button></div>`:''}</div></div>
+         <div class="rvct"><b>${esc(c.n)}</b> <span class="mut">(${nf(c.pts)} pts)</span><div class="mut rvdesc">${esc(c.desc||'')}</div>${det?`<div class="rvdet">${rvEst(det.e)} ${esc(det.nota||'')}${det.onde&&det.onde.length?' · '+det.onde.map(o=>`<a href="${esc(rvLnk(o.u))}" target="_blank" rel="noopener">${esc(o.t)}</a>`).join(', '):''}${sg!=null?` · <span class="mut">sugestão: ${nf(sg)}</span>`:''}</div>`:''}${au?`<div class="rvdet"><span class="rvb ${cf==='alta'?'ok':cf==='media'?'pa':'ma'}">automático · ${rvConfTxt[cf]||''}</span>${rever?` <button type="button" class="btn rvvis" data-rvvis="${c.id}">${ic('check',13)} Revisto</button>`:''}</div>`:rever&&v!=null&&v!==''?`<div class="rvdet"><button type="button" class="btn rvvis" data-rvvis="${c.id}">${ic('check',13)} Revisto</button></div>`:''}</div></div>
          <div class="rvniv">${RV_NIV.map(([n,l,f])=>`<button type="button" data-rvn="${c.id}|${f}" class="${nv===n?'on':''}" title="${l} = ${nf((+c.pts||0)*f)} pts">${l}</button>`).join('')}<input type="number" class="rvpts" data-rvp="${c.id}" min="0" max="${c.pts}" step="0.5" value="${v==null?'':v}" aria-label="Pontos em ${esc(c.n)}"></div>
          <div class="rvcom"><textarea data-rvcm="${c.id}" rows="1" placeholder="Comentário para o aluno…">${esc(al.com[c.id]||'')}</textarea><button class="btn" data-rvbk="${c.id}" title="Banco de comentários">${ic('chat',14)}</button><button class="btn" data-rvsv="${c.id}" title="Guardar este comentário no banco">${ic('plus',14)}</button>
          <button class="btn${al.audio[c.id]?' on':''}" data-rvau="${c.id}" title="Comentário em áudio">${ic('mic',14)}</button></div>${al.audio[c.id]?`<div class="rvaud"><audio controls src="${esc(al.audio[c.id])}"></audio><button class="btn" data-rvaud="${c.id}">${ic('trash',13)}</button></div>`:''}</div>`}).join('')}</section>`}).join('')}
    <section class="rvpanel"><h3>Apreciação geral <span class="rvsp"></span>${al.comGAuto&&al.comG?'<span class="rvb ma">automática</span>':''}${an?`<button class="btn" id="rv-gn">${ic('refresh',14)} Escrever outra</button>`:''}</h3><textarea id="rv-g" rows="4" placeholder="Comentário geral para o aluno…">${esc(al.comG||'')}</textarea><div class="rvbar"><button class="btn${al.audio._g?' on':''}" data-rvau="_g">${ic('mic',14)} Áudio geral</button>${al.audio._g?`<audio controls src="${esc(al.audio._g)}"></audio><button class="btn" data-rvaud="_g">${ic('trash',13)}</button>`:''}</div></section>`;
-  const set=(cid,v)=>{const c=E.crit.find(x=>x.id===cid);const old=al.pts[cid];v=v===''||v==null?null:Math.max(0,Math.min(+c.pts||0,Math.round((+v||0)*2)/2));if(v==null)delete al.pts[cid];else al.pts[cid]=v;if(al.auto)delete al.auto[cid];(al.visto=al.visto||{})[cid]=true;if(al.comGAuto&&al.an)al.comG=rvComGeral(E,al,al.an,av);if(old!==v)rvLog(al,c.n+': '+(old==null?'—':old)+' → '+(v==null?'—':v));save()};
+  const set=(cid,v)=>{const c=E.crit.find(x=>x.id===cid);const old=al.pts[cid];v=v===''||v==null?null:Math.max(0,Math.min(+c.pts||0,Math.round((+v||0)*2)/2));if(v==null){if(al.auto&&al.auto[cid])(al.limpo=al.limpo||{})[cid]=true;delete al.pts[cid]}else{al.pts[cid]=v;if(al.limpo)delete al.limpo[cid]}if(al.auto)delete al.auto[cid];(al.visto=al.visto||{})[cid]=true;if(al.comGAuto&&al.an)al.comG=rvComGeral(E,al,al.an,av);if(old!==v)rvLog(al,c.n+': '+(old==null?'—':old)+' → '+(v==null?'—':v));save()};
   m.querySelectorAll('[data-rvn]').forEach(b=>b.onclick=()=>{const [cid,f]=b.dataset.rvn.split('|');const c=E.crit.find(x=>x.id===cid);set(cid,(+c.pts||0)*f);rvAluno(av,al);requestAnimationFrame(()=>{const el=$('#rvc-'+cid);if(el)el.scrollIntoView({block:'nearest'})})});
   m.querySelectorAll('[data-rvp]').forEach(i=>i.onchange=()=>{set(i.dataset.rvp,i.value);setTimeout(()=>rvAluno(av,al))});
   m.querySelectorAll('[data-rvvis]').forEach(b=>b.onclick=()=>{(al.visto=al.visto||{})[b.dataset.rvvis]=true;rvLog(al,'Revisto: '+(E.crit.find(c=>c.id===b.dataset.rvvis)||{}).n);save();rvAluno(av,al)});
@@ -463,7 +599,7 @@ function rvAlCorrecao(m,av,E,al){const an=al.an;al.com=al.com||{};al.audio=al.au
   m.querySelectorAll('[data-rvau]').forEach(b=>b.onclick=()=>rvGravar(b,d=>{al.audio[b.dataset.rvau]=d;rvLog(al,'Comentário em áudio gravado');save();rvAluno(av,al)}));
   m.querySelectorAll('[data-rvaud]').forEach(b=>b.onclick=()=>{delete al.audio[b.dataset.rvaud];save();rvAluno(av,al)});
   $('#rv-g').onchange=e=>{al.comG=e.target.value.trim().slice(0,4000);al.comGAuto=false;save()};
-  const gn=$('#rv-gn');if(gn)gn.onclick=()=>{if(al.comG&&!al.comGAuto&&!confirm('Substituir a apreciação que escreveu por uma automática?'))return;al.comGSeed=(al.comGSeed||0)+1;al.comG=rvComGeral(E,al,al.an,av);al.comGAuto=true;rvLog(al,'Apreciação geral reescrita');save();rvAluno(av,al)};
+  const gn=$('#rv-gn');if(gn)gn.onclick=()=>{if(al.comG&&!al.comGAuto&&!confirm('Substituir a apreciação que escreveu por uma automática?'))return;if(!rvTot(al,E).n)return toast('Dê primeiro pontos a pelo menos um critério: sem pontos não há apreciação.','aviso');al.comGSeed=(al.comGSeed||0)+1;al.comG=rvComGeral(E,al,al.an,av);al.comGAuto=true;rvLog(al,'Apreciação geral reescrita');save();rvAluno(av,al)};
   const a1=$('#rv-an1');if(a1)a1.onclick=async()=>{a1.disabled=true;a1.textContent='A analisar…';try{await rvAnalisar(av,al);toast('Análise feita','ok')}catch(e){toast(e.message,'erro')}rvAluno(av,al)};
   const s1=$('#rv-sug1');if(s1)s1.onclick=()=>{const n=rvAplicarAuto(av,al,true);save();toast(n?n+' critério(s) atualizados (o que mudou à mão fica igual)':'Nada a mudar','ok');rvAluno(av,al)}}
 function rvBancoDlg(cid,usar){const L=RV().com;let q='';
@@ -476,7 +612,7 @@ function rvBancoDlg(cid,usar){const L=RV().com;let q='';
 function rvAlCapturas(m,av,E,al){al.shots=al.shots||[];const base=rvBase(al.url);const r=al.shotR||'';const onde=[];if(al.an)E.crit.forEach(c=>{const d=c.auto&&al.an.det[c.auto];if(d&&d.onde&&d.onde[0]&&!onde.some(o=>o.u===d.onde[0].u))onde.push({u:d.onde[0].u,t:d.onde[0].t,c:c.n})});
   m.innerHTML=`<section class="rvpanel"><h3>Capturas automáticas ${base?`<span class="rvsp"></span><button class="btn" id="rv-sr">${ic('refresh',14)} Atualizar</button>`:''}</h3>${base?`<p class="hint" style="margin-top:0">Geradas por um serviço externo de capturas; a primeira vez podem demorar uns segundos (carregue em Atualizar).</p>
      <div class="rvdisp">${[['Computador',1280,800],['Tablet',820,1100],['Telemóvel',390,820]].map(([n,w,h])=>`<figure class="rvdv rvdv${w}"><figcaption>${n} (${w} px)</figcaption><button type="button" class="rvzoom" data-rvz="${esc(rvShot(base+'/',w,h)+r)}"><img src="${esc(rvShot(base+'/',w,h)+r)}" alt="Captura em ${n}" loading="lazy"></button><button class="btn" data-rvsav="${esc(rvShot(base+'/',w,h))}|${n}">${ic('pen',13)} Anotar</button></figure>`).join('')}</div>
-     ${onde.length?`<h3 style="margin-top:16px">Páginas onde a análise encontrou os blocos</h3><div class="rvgal">${onde.map(o=>`<figure><figcaption><b>${esc(o.c)}</b> · <a href="${esc(o.u)}" target="_blank" rel="noopener">${esc(o.t)}</a></figcaption><button type="button" class="rvzoom" data-rvz="${esc(rvShot(o.u,1280,900)+r)}"><img src="${esc(rvShot(o.u,1280,900)+r)}" alt="" loading="lazy"></button></figure>`).join('')}</div>`:''}`:'<p class="mut">Sem endereço.</p>'}</section>
+     ${onde.length?`<h3 style="margin-top:16px">Páginas onde a análise encontrou os blocos</h3><div class="rvgal">${onde.map(o=>`<figure><figcaption><b>${esc(o.c)}</b> · <a href="${esc(rvLnk(o.u))}" target="_blank" rel="noopener">${esc(o.t)}</a></figcaption><button type="button" class="rvzoom" data-rvz="${esc(rvShot(o.u,1280,900)+r)}"><img src="${esc(rvShot(o.u,1280,900)+r)}" alt="" loading="lazy"></button></figure>`).join('')}</div>`:''}`:'<p class="mut">Sem endereço.</p>'}</section>
    <section class="rvpanel"><h3>Capturas do professor (evidências) <span class="rvsp"></span><label class="btn">${ic('upload',14)} Carregar<input type="file" id="rv-up" accept="image/*" multiple hidden></label></h3><p class="hint" style="margin-top:0">Também pode colar uma imagem (Ctrl+V) nesta página — por exemplo, uma captura do painel do aluno. Associe cada captura a um critério para aparecer lado a lado com o exemplo correto.</p>
    <div class="rvgal">${al.shots.map(s=>`<figure><div class="rvfig"><img src="${esc(s.src)}" alt="">${rvSvgAnot(s.anot)}</div><figcaption>${esc(s.cap||'')}</figcaption><select data-rvsc="${s.id}"><option value="">— Critério —</option>${E.crit.map(c=>`<option value="${c.id}" ${s.crit===c.id?'selected':''}>${esc(c.n)}</option>`).join('')}</select>
      <div class="rvbar"><button class="btn" data-rvsa="${s.id}">${ic('pen',13)} Anotar</button><button class="btn" data-rvsx="${s.id}">${ic('trash',13)}</button></div></figure>`).join('')||'<p class="mut">Ainda sem capturas.</p>'}</div></section>`;
@@ -501,7 +637,7 @@ function rvAlAnalise(m,av,E,al){const an=al.an;
      <h3>${ic('clock',16)} Desempenho</h3><p>Resposta do site: <b>${an.perf.ms} ms</b> · ${an.perf.imgs} imagens · ${an.perf.ifr} incorporações · ${an.perf.pl} extensões${an.perf.pl>12?' <span class="rvb pa">muitas extensões</span>':''}${an.perf.psi!=null?` · pontuação <b>${an.perf.psi}</b>/100`:''}</p></section></div>
    <section class="rvpanel"><h3>${ic('check',16)} Elementos e critérios</h3><table class="rvt">${E.crit.filter(c=>c.auto).map(c=>{const d=an.det[c.auto];return d?`<tr><td>${esc(c.n)}</td><td>${rvEst(d.e)}</td><td>${esc(d.nota||'')}</td></tr>`:''}).join('')}</table></section>
    <div class="rvcols2"><section class="rvpanel"><h3>${ic('file',16)} Páginas</h3><table class="rvt">${an.pags.map(p=>`<tr><td><a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.t)}</a>${p.pai?' <span class="mut">(filha)</span>':''}</td><td>${p.vazia?'<span class="rvb no">vazia</span>':p.pal+' palavras'}</td></tr>`).join('')}</table></section>
-   <section class="rvpanel"><h3>${ic('alert',16)} Conteúdo de modelo, inglês e repetido</h3>${an.plac.length?an.plac.map(x=>`<p>${rvEst('falta')} <a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>: «${esc(x.m)}»</p>`).join(''):'<p>'+rvEst('ok')+' Nada encontrado.</p>'}
+   <section class="rvpanel"><h3>${ic('alert',16)} Conteúdo de modelo, inglês e repetido</h3>${an.plac.length?an.plac.map(x=>`<p>${rvEst('falta')} <a href="${esc(rvLnk(x.u))}" target="_blank" rel="noopener">${esc(x.t)}</a>: «${esc(x.m)}»</p>`).join(''):'<p>'+rvEst('ok')+' Nada encontrado.</p>'}
      ${an.dup.length?`<h3>Texto repetido em várias publicações</h3>${an.dup.map(d=>`<p class="hint">«${esc(d.s)}…» — ${d.em.map(esc).join(', ')}</p>`).join('')}`:''}
      <h3>${ic('flow',16)} Ligações (${an.links.ver} verificadas, ${an.links.bt||0} em botões)</h3>${an.links.mal.length?an.links.mal.map(l=>`<p>${rvEst('falta')} ${l.bt?'<b>[botão]</b> ':''}«${esc(l.txt||l.u)}» em ${esc(l.em)} — ${esc(l.m)}<br><code>${esc(l.u)}</code></p>`).join(''):'<p>'+rvEst('ok')+' Todas as ligações abriram.</p>'}</section></div>`}`;
   const b=$('#rv-an2');if(b)b.onclick=async()=>{b.disabled=true;b.textContent='A analisar…';try{await rvAnalisar(av,al);toast('Análise feita','ok')}catch(e){toast(e.message,'erro')}rvAluno(av,al)};$('#rv-col').onclick=()=>rvColarDlg(av,al)}
