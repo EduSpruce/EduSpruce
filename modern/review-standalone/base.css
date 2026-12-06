@@ -35,3 +35,4 @@ html body #view .rvcard{position:relative;min-width:0;overflow:hidden;border-top
 html body #view .rvcard:hover{border-color:#c2410c}
 html body #view .rvcard .btn{white-space:normal;max-width:100%;text-align:left;line-height:1.25}
 html body #view .rvcard .rvbar,html body #view .rvcard>div{display:flex;flex-wrap:wrap;gap:8px;max-width:100%}
+.top .ver{font-size:11px;font-weight:700;color:var(--acc);background:var(--acc2);border-radius:999px;padding:1px 8px}

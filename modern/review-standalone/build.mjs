@@ -35,7 +35,7 @@ const usados={};for(const s of [rv,extras])for(const m of s.matchAll(/'([a-z]+)'
 // 4) exemplos corretos
 const REF=path.join(RAIZ,'review/ref');const refs={};
 for(const c of fs.readdirSync(REF))for(const f of fs.readdirSync(path.join(REF,c)))if(f.endsWith('.webp'))refs[c+'/'+f.replace(/\.webp$/,'')]='data:image/webp;base64,'+fs.readFileSync(path.join(REF,c,f)).toString('base64');
-const ver=JSON.parse(ler(path.join(RAIZ,'versao.json')));const VERSAO='1.0 · EduSpruce '+(ver.versao||ver.v||'');
+const ver=JSON.parse(ler(path.join(RAIZ,'versao.json')));const VERSAO=ler(path.join(AQUI,'VERSAO')).trim(); // versão da ferramenta independente (1.0 = primeira versão estável); mudar a cada atualização
 const css=ler(path.join(AQUI,'base.css'));
 const LIBS=['html2canvas.min.js','jspdf.umd.min.js'].map(f=>ler(path.join(AQUI,'lib',f)));const LIBH=LIBS.map(x=>"'sha256-"+crypto.createHash('sha256').update(x).digest('base64')+"'").join(' ');
 const LOGOS={};for(const k of ['episj','adisj','fse'])LOGOS[k]='data:image/webp;base64,'+fs.readFileSync(path.join(AQUI,'logos',k+'.webp')).toString('base64');
@@ -61,7 +61,7 @@ ${css}</style>
 </head>
 <body>
 <header class="cab" id="rv-cab"></header>
-<header class="top"><span class="logo" aria-hidden="true">${'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+usados.globo+'</svg>'}</span><b>Spruce <em>Review</em></b><span class="mut" style="font-size:13px">· avaliação dos sites · Módulo 03 de TIC</span><span class="sp"></span><span id="rv-gu" aria-live="polite"></span></header>
+<header class="top"><span class="logo" aria-hidden="true">${'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+usados.globo+'</svg>'}</span><b>Spruce <em>Review</em></b><span class="ver">v${VERSAO}</span><span class="mut" style="font-size:13px">· avaliação dos sites · Módulo 03 de TIC</span><span class="sp"></span><span id="rv-gu" aria-live="polite"></span></header>
 <div id="view"><p class="hint">A abrir…</p></div>
 <div id="dwscrim"></div>
 <aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="dw-t"><div class="dwh"><b id="dw-t"></b><button class="btn" id="dw-x">Fechar</button></div><div class="dwb" id="dw-b"></div></aside>

@@ -27,7 +27,7 @@ function rvDadosV(m){const d=RV();const nAl=d.av.reduce((s,a)=>s+a.al.length,0);
     <div class="rvbar"><button class="btn pri" id="rvd-exp">${ic('download',14)} Descarregar cópia</button><label class="btn" for="rvd-f">${ic('upload',14)} Abrir cópia…</label><input type="file" id="rvd-f" accept=".json,application/json" hidden></div></section>
    <section class="rvpanel"><h3>${ic('trash',16)} Apagar</h3><p class="hint" style="margin-top:0">Apaga todos os dados desta ferramenta neste navegador.</p><button class="btn" id="rvd-del">${ic('trash',14)} Apagar tudo</button></section>
    ${RV_WEB?`<section class="rvpanel"><h3>${ic('file',16)} Versão num só ficheiro</h3><p class="hint" style="margin-top:0">A mesma ferramenta num ficheiro HTML que abre sem internet instalada. A análise automática dos sites funciona melhor aqui, na webapp.</p><a class="btn" href="Spruce-Review.html" download>${ic('download',14)} Descarregar HTML</a></section>`:''}
-   <p class="hint">Spruce Review ${RV_VERSAO} · ${RV_WEB?'webapp':'ficheiro HTML'} · parte da EduSpruce.</p>`;
+   <p class="hint">Spruce Review v${RV_VERSAO} · ${RV_WEB?'webapp':'ficheiro HTML'} · parte da EduSpruce.</p>`;
   m.querySelectorAll('[data-rvcf]').forEach(i=>i.onchange=()=>{const k=i.dataset.rvcf;S.cfg[k]=i.value.trim().slice(0,+i.maxLength||120)||RV_ESC_DEF[k];i.value=S.cfg[k];save();rvCabApp();toast('Guardado','ok')});
   $('#rvd-exp').onclick=()=>rvBaixarTxt('spruce-review-copia-'+isoHoje()+'.json',rvEstadoTxt());
   $('#rvd-f').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=JSON.parse(String(r.result));if(!o||o.app!=='spruce-review')throw 0;
