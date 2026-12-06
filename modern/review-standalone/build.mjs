@@ -16,11 +16,11 @@ const T=[
   ['setTimeout(function rvCiclo(){rvPortalVerTodos().finally(()=>setTimeout(rvCiclo,120000))},25000);','',1],
   ["RV_REF+((E&&E.curso)||'agro')+'/'+ref+'.webp'","rvRefU(((E&&E.curso)||'agro')+'/'+ref)",1],
   ['${RV_REF}${k}/${r}.webp',"${rvRefU(k+'/'+r)}",2],
-  ["['ref','image','Exemplos corretos']]","['ref','image','Exemplos corretos'],['tur','users','Turmas'],['dad','gear','Dados']]",1],
+  ["['ref','image','Exemplos corretos']]","['ref','image','Exemplos corretos'],['gx','table','Grelhas (Excel)'],['tur','users','Turmas'],['dad','gear','Dados']]",1],
   ['return `<section class="pg"><h1>','return `<section class="pg">${rvCabRel(av)}<h1>',1],
   ["</figcaption></figure>`).join('')}`:''}</section>`};","</figcaption></figure>`).join('')}`:''}${rvRodRel()}</section>`};",1],
   ['figcaption{font-size:11px;color:#555}</style>','figcaption{font-size:11px;color:#555}${RV_REL_CSS}</style>',1],
-  ['{av:rvListaAv,enun:rvListaEnun,com:rvBanco,ref:rvRefs}','{av:rvListaAv,enun:rvListaEnun,com:rvBanco,ref:rvRefs,tur:rvTurmasV,dad:rvDadosV}',1],
+  ['{av:rvListaAv,enun:rvListaEnun,com:rvBanco,ref:rvRefs}','{av:rvListaAv,enun:rvListaEnun,com:rvBanco,ref:rvRefs,gx:rvGrelhasV,tur:rvTurmasV,dad:rvDadosV}',1],
 ];
 for(const [a,b,n] of T){const k=rv.split(a).length-1;if(k!==n)throw new Error(`troca não encaixa (${k}≠${n}): ${a}`);rv=rv.split(a).join(b)}
 // 3) ícones usados
@@ -31,18 +31,21 @@ ICONS.globo='<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2
 ICONS.camera='<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>';
 ICONS.send=ICONS.send||'<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>';
 const prelude=ler(path.join(AQUI,'prelude.js')),extras=ler(path.join(AQUI,'extras.js'));
-const usados={};for(const s of [rv,extras])for(const m of s.matchAll(/'([a-z]+)'/g))if(ICONS[m[1]])usados[m[1]]=ICONS[m[1]];
+ICONS.table=ICONS.table||'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>';
+const GRELHAS=['xlsx','formulas','motor','render','regras','ui'].map(f=>ler(path.join(AQUI,'grelhas',f+'.js'))).join('\n');
+const FONTES=['Regular','Bold','Italic','BoldItalic'].map(k=>`@font-face{font-family:'Carlito';src:url(data:font/woff2;base64,${fs.readFileSync(path.join(AQUI,'grelhas/fontes/carlito-'+k+'.woff2')).toString('base64')}) format('woff2');font-weight:${/Bold/.test(k)?700:400};font-style:${/Italic/.test(k)?'italic':'normal'}}`).join('');
+const usados={};for(const s of [rv,extras,GRELHAS])for(const m of s.matchAll(/'([a-z]+)'/g))if(ICONS[m[1]])usados[m[1]]=ICONS[m[1]];
 // 4) exemplos corretos
 const REF=path.join(RAIZ,'review/ref');const refs={};
 for(const c of fs.readdirSync(REF))for(const f of fs.readdirSync(path.join(REF,c)))if(f.endsWith('.webp'))refs[c+'/'+f.replace(/\.webp$/,'')]='data:image/webp;base64,'+fs.readFileSync(path.join(REF,c,f)).toString('base64');
 const ver=JSON.parse(ler(path.join(RAIZ,'versao.json')));const VERSAO=ler(path.join(AQUI,'VERSAO')).trim(); // versão da ferramenta independente (1.0 = primeira versão estável); mudar a cada atualização
 const css=ler(path.join(AQUI,'base.css'));
-const LIBS=['html2canvas.min.js','jspdf.umd.min.js'].map(f=>ler(path.join(AQUI,'lib',f)));const LIBH=LIBS.map(x=>"'sha256-"+crypto.createHash('sha256').update(x).digest('base64')+"'").join(' ');
+const LIBS=['html2canvas.min.js','jspdf.umd.min.js','fflate.min.js'].map(f=>ler(path.join(AQUI,'lib',f)));const LIBH=LIBS.map(x=>"'sha256-"+crypto.createHash('sha256').update(x).digest('base64')+"'").join(' ');
 const LOGOS={};for(const k of ['episj','adisj','fse'])LOGOS[k]='data:image/webp;base64,'+fs.readFileSync(path.join(AQUI,'logos',k+'.webp')).toString('base64');
 function pagina(web){
   const cab=`const RV_WEB=${web};const RV_VERSAO=${JSON.stringify(VERSAO)};const ICONS=${JSON.stringify(usados)};const RV_LOGOS=${JSON.stringify(LOGOS)};\n`+
     (web?"const rvRefU=x=>'../ref/'+x+'.webp';\n":`const RV_REFS_DADOS=${JSON.stringify(refs)};const rvRefU=x=>RV_REFS_DADOS[x]||'';\n`);
-  const js=cab+prelude+'\n'+rv+'\n'+extras;
+  const js=cab+'const GX_FONTES='+JSON.stringify(FONTES)+';\n'+prelude+'\n'+rv+'\n'+GRELHAS+'\n'+extras;
   const h=crypto.createHash('sha256').update(js).digest('base64');
   const csp=`default-src 'none'; script-src 'sha256-${h}' ${LIBH}; style-src 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' data: blob:; font-src 'self' data:; connect-src https:; ${web?"manifest-src 'self'; worker-src 'self'; ":''}object-src 'none'; base-uri 'none'; form-action 'none'`;
   return {js,html:`<!doctype html>

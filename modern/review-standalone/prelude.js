@@ -31,17 +31,17 @@ let go=v=>{if(v==='inicio'){UI.rvTab='tur';UI.rvEd=null}vReview()};
 /* estado e gravação */
 /* escola, ano letivo, professor e disciplina (por omissão; mudam-se em Dados) */
 const RV_ESC_DEF={escola:'Escola Profissional da Ilha de São Jorge',ano:'2026/2027',professor:'Joel Lima da Cunha',disciplina:'TIC'};
-const S={cfg:Object.assign({reviewOn:true},RV_ESC_DEF),rv:{},turmas:[]};const UI={};
+const S={cfg:Object.assign({reviewOn:true},RV_ESC_DEF),rv:{},turmas:[],gx:{}};const UI={};
 const RV_DB='spruce-review',RV_LS='spruce-review-estado';let rvIdb=null,rvSaveT=null,rvSoLS=false;
 function rvIdbAbrir(){return new Promise((ok,ko)=>{try{const r=indexedDB.open(RV_DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}catch(e){ko(e)}})}
 function rvIdbOp(modo,fn){return new Promise((ok,ko)=>{const tx=rvIdb.transaction('kv',modo);const q=fn(tx.objectStore('kv'));tx.oncomplete=()=>ok(q&&q.result);tx.onerror=()=>ko(tx.error)})}
-function rvEstadoTxt(){return JSON.stringify({app:'spruce-review',v:1,t:Date.now(),cfg:S.cfg,rv:S.rv,turmas:S.turmas})}
+function rvEstadoTxt(){return JSON.stringify({app:'spruce-review',v:1,t:Date.now(),cfg:S.cfg,rv:S.rv,turmas:S.turmas,gx:S.gx||{}})}
 async function saveNow(){clearTimeout(rvSaveT);rvSaveT=null;const txt=rvEstadoTxt();
   try{if(rvIdb&&!rvSoLS)await rvIdbOp('readwrite',s=>s.put(txt,'estado'));else localStorage.setItem(RV_LS,txt);rvMarca('Guardado')}
   catch(e){rvMarca('Não foi possível guardar','erro');toast('Não foi possível guardar neste navegador: descarregue a cópia de segurança (Dados).','erro')}}
 function save(){rvMarca('A guardar…');clearTimeout(rvSaveT);rvSaveT=setTimeout(saveNow,300)}
 function rvMarca(t,k){const m=$('#rv-gu');if(m){m.textContent=t;m.dataset.k=k||''}}
-function rvAplicarEstado(o){o=esLimpo(o)||{};S.cfg=Object.assign({reviewOn:true},RV_ESC_DEF,o.cfg||{});['escola','ano','professor','disciplina'].forEach(k=>{if(!String(S.cfg[k]||'').trim())S.cfg[k]=RV_ESC_DEF[k]});try{rvCabApp()}catch(_){}S.rv=o.rv&&typeof o.rv==='object'?o.rv:{};S.turmas=Array.isArray(o.turmas)?o.turmas:[]}
+function rvAplicarEstado(o){o=esLimpo(o)||{};S.cfg=Object.assign({reviewOn:true},RV_ESC_DEF,o.cfg||{});['escola','ano','professor','disciplina'].forEach(k=>{if(!String(S.cfg[k]||'').trim())S.cfg[k]=RV_ESC_DEF[k]});try{rvCabApp()}catch(_){}S.rv=o.rv&&typeof o.rv==='object'?o.rv:{};S.turmas=Array.isArray(o.turmas)?o.turmas:[];S.gx=o.gx&&typeof o.gx==='object'?o.gx:{}}
 async function rvCarregar(){let txt=null;
   try{rvIdb=await rvIdbAbrir();txt=await rvIdbOp('readonly',s=>s.get('estado'))}catch(_){rvSoLS=true}
   if(!txt)try{txt=localStorage.getItem(RV_LS)}catch(_){}
